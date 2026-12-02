@@ -1,0 +1,432 @@
+
+
+# 📖 Dokumentasi Sistem Operasional Yayasan YPIK Al-Azhar PAM Jaya
+
+**Sistem Operasional Yayasan YPIK Al-Azhar PAM Jaya (SOY YPIK)** adalah aplikasi internal yang dirancang untuk mengelola berbagai aspek operasional yayasan secara terintegrasi. Modul yang tersedia meliputi manajemen aset, manajemen pengguna, keuangan, dokumen, hingga komunikasi/blasting.
+
+Aplikasi ini dibangun menggunakan **Laravel 10** dengan pendekatan **clean architecture** agar sistem mudah dikembangkan, scalable, dan maintainable.
+
+---
+
+## 🚀 Fitur Utama
+
+- **Manajemen Aset**  
+  Pencatatan, pelacakan, dan riwayat lifecycle aset yayasan.
+- **Manajemen Keuangan**  
+  Laporan maintenance, pencatatan transaksi perawatan, serta alur approval.
+- **Manajemen Pengguna**  
+  Sistem permission granular tanpa ketergantungan role; akses dapat diatur per modul dan per aksi.
+- **Sistem Blasting Tagihan**  
+  Pengiriman informasi tagihan kepada orang tua.
+
+---
+
+## 📦 Tech Stack
+
+- **Backend**: Laravel 10 (PHP 8.2+)  
+- **Database**: MySQL / MariaDB  
+- **Frontend**: Blade + Bootstrap  
+- **Deployment**: Linux server / cPanel / Laravel Forge  
+
+---
+
+## 🛠️ Setup Project (Local Development)
+
+1. **Clone Repository**
+   ```bash
+   git clone https://github.com/ariyapanna/soy-ypik.git
+   cd soy-ypik
+   ```
+
+2. **Install Dependencies**  
+   Pastikan PHP 8.2+, Composer, dan ekstensi standar Laravel sudah terpasang.
+   ```bash
+   composer install
+   ```
+
+3. **Konfigurasi Environment**
+   ```bash
+   cp .env.example .env
+   ```
+   Sesuaikan parameter dasar:
+   ```env
+   APP_NAME="Sistem Operasional Yayasan YPIK Al-Azhar PAM Jaya"
+   APP_ENV=local
+   APP_KEY=
+   APP_DEBUG=true
+   APP_URL=http://localhost:8000
+
+   DB_CONNECTION=mysql
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=soy_ypik
+   DB_USERNAME=root
+   DB_PASSWORD=
+
+   QUEUE_CONNECTION=database
+   CACHE_DRIVER=file
+   SESSION_DRIVER=file
+   ```
+
+   Generate application key:
+   ```bash
+   php artisan key:generate
+   ```
+
+4. **Migrasi Database**
+   ```bash
+   php artisan migrate
+   ```
+   Jika menggunakan seeder:
+   ```bash
+   php artisan db:seed
+   ```
+
+5. **Jalankan Server Lokal**
+   ```bash
+   php artisan serve
+   ```
+
+---
+
+## 🧪 Testing
+
+Menjalankan seluruh test:
+```bash
+php artisan test
+```
+
+Testing model dengan Tinker:
+```bash
+php artisan tinker
+\App\Models\Announcement::with('creator')->first();
+```
+
+---
+
+## 🗂️ Struktur Folder (High-Level)
+
+```
+app/
+ ├── Http/
+ │    ├── Controllers/
+ │    ├── Requests/
+ │    └── Middleware/
+ ├── Models/
+ ├── Services/
+ ├── Repositories/
+ ├── DTOs/
+ └── Helpers/
+
+routes/
+ ├── web.php
+ ├── api.php
+
+resources/
+ ├── views/
+ ├── css/
+ └── js/
+```
+
+---
+
+## 📂 Struktur Modul Blasting
+
+```
+app/
+ ├── Http/
+ │   ├── Controllers/
+ │   │   ├── Admin/
+ │   │   │   ├── AnnouncementController.php
+ │   │   │   ├── BillingController.php
+ │   │   │   └── BlastController.php
+ │   │   └── Webhook/
+ │   │       └── PaymentWebhookController.php
+ │   ├── Requests/
+ │   │   ├── AnnouncementRequest.php
+ │   │   ├── BillingRequest.php
+ │   │   └── BlastRequest.php
+ │   └── Middleware/
+ │       ├── RoleMiddleware.php
+ │       └── AuditLogMiddleware.php
+ ├── Models/
+ │   ├── ParentUser.php
+ │   ├── Announcement.php
+ │   ├── Billing.php
+ │   ├── Payment.php
+ │   ├── BlastLog.php
+ │   └── AuditLog.php
+ ├── Services/
+ │   ├── Blast/
+ │   │   ├── BlastService.php
+ │   │   ├── EmailBlastService.php
+ │   │   └── WhatsAppBlastService.php
+ │   ├── Payment/
+ │   │   └── PaymentStatusService.php
+ │   └── Reminder/
+ │       └── ReminderService.php
+ ├── Repositories/
+ │   ├── AnnouncementRepository.php
+ │   ├── BillingRepository.php
+ │   ├── PaymentRepository.php
+ │   └── ParentRepository.php
+ ├── DTOs/
+ │   ├── BlastMessageDTO.php
+ │   ├── BillingDTO.php
+ │   └── PaymentStatusDTO.php
+ └── Helpers/
+     ├── FileHelper.php
+     └── PhoneFormatter.php
+```
+
+---
+
+## 📘 Deployment Guide (Singkat)
+
+1. Upload source ke server / lakukan `git pull`  
+2. Jalankan:
+   ```bash
+   composer install --optimize-autoloader --no-dev
+   ```
+3. Setup `.env`  
+4. Generate key:
+   ```bash
+   php artisan key:generate
+   ```
+5. Migrasi database:
+   ```bash
+   php artisan migrate --force
+   ```
+6. Optimasi:
+   ```bash
+   php artisan optimize
+   ```
+7. Pastikan queue worker berjalan (gunakan Supervisor)
+
+---
+
+## 🔒 Catatan Keamanan
+
+- Gunakan **HTTPS** untuk produksi  
+- Pastikan permission folder `storage/` dan `bootstrap/cache/` benar  
+- Terapkan **role-based access control**  
+- Audit log untuk semua aksi penting  
+
+---
+
+## Dokumentasi WhatsApp Gateway (Baileys)
+
+Layanan WhatsApp Gateway berada di folder `whatsapp-gateway/` dan menggunakan Node.js + Baileys + BullMQ + Redis.
+
+### Instalasi Gateway
+1. Masuk ke folder `whatsapp-gateway/`.
+2. Install dependency:
+   ```bash
+   npm install
+   ```
+3. Salin env contoh:
+   ```bash
+   cp .env.example .env
+   ```
+4. Sesuaikan `.env`:
+   `PORT` dan `REDIS_URL`.
+   `API_KEY` (opsional, jika diisi maka semua endpoint selain `/health` wajib header `X-API-KEY`).
+   `RUN_WORKER=true` untuk mode satu proses.
+   `WA_DEFAULT_DEVICE=default` untuk device aktif default.
+5. Pastikan Redis berjalan.
+
+### Setup Redis dengan Docker (Direkomendasikan)
+
+#### 1) Pastikan Docker aktif
+- Windows: jalankan **Docker Desktop** hingga status `Running`.
+- Linux VPS: pastikan service Docker aktif:
+  ```bash
+  sudo systemctl status docker
+  ```
+
+#### 2) Jalankan Redis via Docker
+```bash
+docker run --name redis -p 6379:6379 -d redis:7-alpine
+```
+
+Untuk production, disarankan bind ke localhost agar tidak publik:
+```bash
+docker run --name redis -p 127.0.0.1:6379:6379 -d redis:7-alpine
+```
+
+Jika muncul error **name already in use**, berarti container sudah ada. Jalankan:
+```bash
+docker start redis
+```
+
+#### 3) Cek Redis berjalan
+```bash
+docker ps
+docker exec -it redis redis-cli ping
+```
+Output yang benar: `PONG`
+
+#### 4) Stop / Restart Redis
+```bash
+docker stop redis
+docker start redis
+```
+
+#### 5) (Opsional) Hapus container Redis
+```bash
+docker rm -f redis
+```
+
+#### 6) Pastikan `.env` gateway mengarah ke Redis
+```env
+REDIS_URL=redis://127.0.0.1:6379
+```
+
+### Menjalankan Gateway
+Mode satu proses (API + worker + WA):
+```bash
+npm run start
+```
+
+Mode terpisah:
+```bash
+# Terminal 1 (API saja)
+RUN_WORKER=false npm run start
+
+# Terminal 2 (worker saja)
+npm run worker
+```
+
+**Untuk production (direkomendasikan): gunakan PM2**  
+Lihat bagian **"WhatsApp Gateway dengan PM2"** di bawah.
+
+### Scan QR WhatsApp
+- QR akan muncul di terminal jika `WA_PRINT_QR=true`.
+- Alternatif: akses `GET /status` untuk mendapatkan `qrDataUrl`.
+
+### Endpoint Utama
+- `POST /send-message` body: `{ "phone": "628123456789", "message": "Hello user" }`
+- `POST /send-file` form-data: `phone`, `file`, `caption`
+- `POST /blast` body: `{ "numbers": ["62812xxx"], "message": "Promo" }`
+- `POST /blast-custom` body: `[{"phone":"6281","message":"Hi"}]`
+- `POST /blast-file` form-data: `numbers[]`, `file`, `caption`
+- `POST /send-template` body: `{ "phone":"6281", "template":"promo", "variables":{...} }`
+- `GET /status`
+- `GET /health`
+- `POST /devices/reset` (reset semua device & session)
+
+### Integrasi Laravel (Pengganti Wablas)
+1. Atur `.env` Laravel:
+   ```env
+   WHATSAPP_PROVIDER=gateway
+   WHATSAPP_GATEWAY_BASE_URL=http://localhost:3000
+   WHATSAPP_GATEWAY_API_KEY=
+   WHATSAPP_GATEWAY_API_KEY_HEADER=X-API-KEY
+   WHATSAPP_GATEWAY_TIMEOUT=20
+   ```
+2. Bersihkan cache config:
+   ```bash
+   php artisan config:clear
+   php artisan cache:clear
+   ```
+3. UI WA Blast tetap sama, hanya provider backend yang berubah.
+
+### Testing (Gateway + Laravel)
+Unit test provider gateway di Laravel:
+```bash
+php artisan test --filter=GatewayWhatsappProviderTest
+```
+
+Full test Laravel:
+```bash
+php artisan test
+```
+
+Manual test gateway (contoh):
+```bash
+curl -X POST http://localhost:3000/send-message \
+  -H "Content-Type: application/json" \
+  -H "X-API-KEY: <key-jika-ada>" \
+  -d "{\"phone\":\"628123456789\",\"message\":\"Halo\"}"
+```
+
+Periksa log gateway di:
+`whatsapp-gateway/logs/combined.log`
+
+## 📄 Lisensi
+
+Proyek ini bersifat **internal** dan hanya digunakan dalam lingkungan Yayasan YPIK Al-Azhar PAM Jaya.
+
+---
+
+
+---
+
+## WhatsApp Gateway dengan PM2
+
+### Instal PM2
+```bash
+npm install -g pm2
+```
+
+### Jalankan Gateway (PM2)
+Masuk ke folder `whatsapp-gateway/`, lalu:
+```bash
+pm2 start ecosystem.config.cjs
+pm2 logs wa-gateway
+```
+
+Simpan konfigurasi agar auto-start setelah reboot:
+```bash
+pm2 save
+```
+
+### Hentikan / Restart
+```bash
+pm2 stop wa-gateway
+pm2 restart wa-gateway
+pm2 delete wa-gateway
+```
+
+### Catatan Agar QR Muncul di Frontend
+- Pastikan Redis berjalan (port 6379).
+- Pastikan gateway aktif di port yang sama dengan `WHATSAPP_GATEWAY_BASE_URL` di `.env` Laravel.
+- Pastikan `WA_PRINT_QR=true` dan `QR_TTL_MS=35000` di `.env` gateway.
+- Setelah gateway running, buka halaman **Manage Phone** untuk scan QR.
+
+### Multi Device (Manage Phone)
+- Anda dapat membuat **lebih dari 1 device** pada halaman **Manage Phone**.
+- Gunakan **Tambah Device** untuk membuat sesi baru lalu scan QR.
+- Pilih **Aktifkan Device** untuk mengatur default device (jika tidak memilih device saat blasting).
+- Jika ingin hapus sesi device, gunakan **Hapus Device**.
+- Tombol **Reset Semua Device** akan menghapus seluruh sesi & label sehingga wajib scan QR ulang.
+- Gunakan **Rename** untuk memberi nama device (misal: `WA Siswa`, `WA Karyawan`).
+- Label disimpan di `storage/app/whatsapp_device_labels.json`.
+
+### Pilih Device Saat Blasting
+- Di halaman **WhatsApp Blast**, tersedia pilihan:
+  - **Device Siswa/Ortu**
+  - **Device Karyawan**
+  - **Device Manual**
+- Ini memungkinkan pemisahan nomor blasting siswa dan karyawan.
+- **Activity Log WhatsApp** sekarang menampilkan device yang dipakai per blast.
+
+### Session Persisten Saat Restart
+- Session Baileys disimpan di `whatsapp-gateway/sessions/`.
+- Saat server restart, session yang sudah tersimpan akan otomatis reconnect tanpa perlu scan QR ulang.
+- **Jangan hapus** folder `sessions/` jika ingin device tetap terhubung.
+- Jika gateway dijalankan di Docker, pastikan folder `sessions/` di-mount sebagai volume agar tidak hilang saat container restart.
+
+### Menjadikan API Gateway Public (Agar Bisa Diakses Terus)
+- **Yang dibuat public adalah API gateway (Node.js), bukan Redis.**
+- Redis harus tetap private (`127.0.0.1`) untuk keamanan.
+- Gunakan domain + reverse proxy (Nginx/Apache) ke port `3000`, lalu set `WHATSAPP_GATEWAY_BASE_URL` ke URL public.
+- Pastikan `WHATSAPP_GATEWAY_API_KEY` di Laravel dan `API_KEY` di gateway diisi agar aman.
+- (Opsional) Batasi akses hanya dari IP server Laravel.
+
+### Toggle Provider (Gateway vs Wablas)
+- Tombol **Aktifkan Wablas / Aktifkan Gateway** ada di halaman **Manage Phone**.
+- Saat Wablas aktif, blasting WhatsApp menggunakan server Wablas.
+- Saat Gateway aktif, blasting WhatsApp menggunakan gateway Baileys.
+- Status provider disimpan di `storage/app/whatsapp_provider.json`.
+

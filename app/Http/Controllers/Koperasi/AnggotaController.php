@@ -1,0 +1,220 @@
+<?php
+
+namespace App\Http\Controllers\Koperasi;
+
+use App\Exports\Koperasi\AnggotaExport;
+use App\Http\Controllers\Controller;
+use App\Imports\Koperasi\AnggotaImport;
+use App\Models\Koperasi\AnggotaKoperasi;
+use App\Models\Koperasi\TransaksiSimpanan;
+use App\Services\Koperasi\AuditService;
+use App\Support\Koperasi\SimplePdf;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+
+class AnggotaController extends Controller
+{
+    public function index()
+    {
+        $anggota = AnggotaKoperasi::orderBy('id_anggota', 'asc')->get();
+        $totalAnggota = $anggota->count();
+        $totalPokok = $anggota->sum('simpanan_pokok');
+        $totalSaldo = $anggota->sum('total_saldo');
+
+        return view('koperasi.anggota', compact('anggota', 'totalAnggota', 'totalPokok', 'totalSaldo'));
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'id_anggota' => 'required|string|max:50|unique:anggota_koperasi,id_anggota',
+            'nama' => 'required|string|max:255',
+            'nik' => 'nullable|digits:16|unique:anggota_koperasi,nik',
+            'no_hp' => 'required|string|max:20',
+            'tanggal_join' => 'required|date',
+            'simpanan_pokok' => 'nullable|integer|min:0',
+        ], [
+            'id_anggota.required' => 'ID Anggota wajib diisi.',
+            'id_anggota.unique' => 'ID Anggota ini sudah terdaftar.',
+            'nama.required' => 'Nama lengkap wajib diisi.',
+            'nik.digits' => 'NIK harus terdiri dari 16 digit angka.',
+            'no_hp.required' => 'Nomor HP wajib diisi.',
+            'tanggal_join.required' => 'Tanggal bergabung wajib diisi.',
+            'simpanan_pokok.integer' => 'Simpanan pokok harus berupa angka.',
+            'simpanan_pokok.min' => 'Simpanan pokok tidak boleh negatif.',
+        ]);
+
+        $pokok = (int) ($data['simpanan_pokok'] ?? 100000);
+
+        $newMember = DB::transaction(function () use ($data, $pokok) {
+            $member = AnggotaKoperasi::create([
+                'id_anggota' => $data['id_anggota'],
+                'nama' => $data['nama'],
+                'nik' => $data['nik'] ?? null,
+                'no_hp' => $data['no_hp'],
+                'tanggal_join' => $data['tanggal_join'],
+                'simpanan_pokok' => $pokok,
+                'simpanan_wajib' => 0,
+                'simpanan_sukarela' => 0,
+                'total_saldo' => $pokok,
+            ]);
+
+            if ($pokok > 0) {
+                TransaksiSimpanan::create([
+                    'anggota_id' => $member->id,
+                    'jenis_simpanan' => 'Pokok',
+                    'nominal' => $pokok,
+                    'status' => 'Lunas',
+                    'tanggal_transaksi' => $data['tanggal_join'],
+                ]);
+            }
+
+            return $member;
+        });
+
+        AuditService::catat('tambah_anggota', $newMember, null, $newMember->toArray(), 'Menambahkan anggota ' . $newMember->nama . '.');
+
+        return redirect()->route('koperasi.anggota.index')->with('success', 'Anggota baru berhasil ditambahkan.');
+    }
+
+    public function show(AnggotaKoperasi $anggota)
+    {
+        $anggota->load([
+            'transactions' => fn ($q) => $q->orderBy('tanggal_transaksi', 'desc')->orderBy('id', 'desc'),
+            'pinjaman' => fn ($q) => $q->orderBy('tanggal_pengajuan', 'desc')->orderBy('id', 'desc'),
+        ]);
+
+        return view('koperasi.anggota-detail', compact('anggota'));
+    }
+
+    public function update(Request $request, AnggotaKoperasi $anggota)
+    {
+        $data = $request->validate([
+            'id_anggota' => 'required|string|max:50|unique:anggota_koperasi,id_anggota,' . $anggota->id,
+            'nama' => 'required|string|max:255',
+            'nik' => 'nullable|digits:16|unique:anggota_koperasi,nik,' . $anggota->id,
+            'no_hp' => 'required|string|max:20',
+            'tanggal_join' => 'required|date',
+            'simpanan_pokok' => 'required|integer|min:0',
+            'simpanan_wajib' => 'required|integer|min:0',
+            'simpanan_sukarela' => 'required|integer|min:0',
+        ]);
+
+        $before = $anggota->toArray();
+        $data['total_saldo'] = (int) $data['simpanan_pokok'] + (int) $data['simpanan_wajib'] + (int) $data['simpanan_sukarela'];
+
+        DB::transaction(function () use ($anggota, $data) {
+            $anggota->update($data);
+
+            foreach (['Pokok' => 'simpanan_pokok', 'Wajib' => 'simpanan_wajib', 'Sukarela' => 'simpanan_sukarela'] as $type => $field) {
+                $newVal = (int) $data[$field];
+                $tx = TransaksiSimpanan::where('anggota_id', $anggota->id)
+                    ->where('jenis_simpanan', $type)
+                    ->first();
+
+                if ($tx) {
+                    $newVal > 0 ? $tx->update(['nominal' => $newVal]) : $tx->delete();
+                } elseif ($newVal > 0) {
+                    TransaksiSimpanan::create([
+                        'anggota_id' => $anggota->id,
+                        'jenis_simpanan' => $type,
+                        'nominal' => $newVal,
+                        'status' => $type === 'Pokok' ? 'Lunas' : 'Aktif',
+                        'tanggal_transaksi' => $data['tanggal_join'],
+                    ]);
+                }
+            }
+        });
+
+        AuditService::catat('ubah_anggota', $anggota->fresh(), $before, $anggota->fresh()->toArray(), 'Memperbarui data anggota ' . $anggota->nama . '.');
+
+        return redirect()->route('koperasi.anggota.index')->with('success', 'Data anggota berhasil diperbarui.');
+    }
+
+    public function print()
+    {
+        $anggota = AnggotaKoperasi::orderBy('id_anggota', 'asc')->get();
+        return view('koperasi.exports.anggota-print', compact('anggota'));
+    }
+
+    public function export()
+    {
+        return AnggotaExport::download();
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls', 'max:5120'],
+        ]);
+
+        try {
+            $importer = new AnggotaImport();
+            $importer->import($request->file('file')->getRealPath());
+
+            return redirect()->route('koperasi.anggota.index')
+                ->with('success', $importer->jumlahBerhasil . ' data anggota berhasil diimport.');
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->route('koperasi.anggota.index')
+                ->with('error', 'Import gagal. Pastikan format file Excel sesuai template.');
+        }
+    }
+
+    public function template()
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Template Import');
+        $sheet->fromArray([
+            ['id_anggota', 'nama', 'no_hp', 'tanggal_join'],
+            ['AGT-001', 'Budi Santoso', '081234567890', '2026-09-10'],
+        ], null, 'A1');
+        foreach (['A' => 20, 'B' => 30, 'C' => 20, 'D' => 20] as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $sheet->getStyle('A1:D1')->getFont()->setBold(true);
+        $writer = new Xlsx($spreadsheet);
+
+        return response()->streamDownload(fn () => $writer->save('php://output'), 'template_import_anggota.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function downloadPdf()
+    {
+        $anggota = AnggotaKoperasi::orderBy('id_anggota', 'asc')->get();
+        $rows = $anggota->map(fn ($item, $index) => [
+            $index + 1,
+            optional($item->tanggal_join ?? $item->created_at)->format('d M Y'),
+            $item->id_anggota ?? 'AGT-' . str_pad((string) $item->id, 5, '0', STR_PAD_LEFT),
+            $item->nama,
+            $item->no_hp ?? '-',
+            'Rp ' . number_format((int) $item->simpanan_pokok, 0, ',', '.'),
+            'Rp ' . number_format((int) $item->simpanan_wajib, 0, ',', '.'),
+            'Rp ' . number_format((int) $item->simpanan_sukarela, 0, ',', '.'),
+            'Rp ' . number_format((int) $item->total_saldo, 0, ',', '.'),
+        ])->all();
+
+        return response(SimplePdf::table(
+            'Data Anggota Koperasi',
+            ['No', 'Tanggal', 'ID', 'Nama', 'HP', 'Pokok', 'Wajib', 'Sukarela', 'Total'],
+            $rows,
+            ['Total anggota: ' . number_format($anggota->count(), 0, ',', '.')]
+        ), 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => 'attachment; filename="data-anggota-koperasi.pdf"',
+        ]);
+    }
+
+    public function destroy(AnggotaKoperasi $anggota)
+    {
+        $before = $anggota->toArray();
+        $anggota->delete();
+        AuditService::catat('hapus_anggota', null, $before, null, 'Menghapus anggota ' . ($before['nama'] ?? '-') . '.');
+
+        return redirect()->route('koperasi.anggota.index')->with('success', 'Anggota berhasil dihapus.');
+    }
+}
