@@ -51,10 +51,6 @@
                 </div>
                 <span class="text-xs font-bold text-[#64748B]">Total Pinjaman</span>
             </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center gap-1">
-                <i data-lucide="trending-up" class="w-3 h-3"></i>
-                <span>+12%</span>
-            </span>
         </div>
         <h3 class="text-2xl font-extrabold text-[#0F172A]" id="metric-total">
             Rp {{ number_format((int) $totalPinjaman, 0, ',', '.') }}

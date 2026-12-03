@@ -22,6 +22,12 @@
 @endsection
 
 @push('component_js')
+<style>
+    /* AdminLTE mendefinisikan .text-xl/.text-lg dengan !important (2rem / 1.25rem) sehingga
+       mengalahkan ukuran Tailwind yang dipakai halaman Koperasi; angka jadi terlalu besar dan terpotong. */
+    .text-xl { font-size: 1.25rem !important; line-height: 1.75rem; }
+    .text-lg { font-size: 1.125rem !important; line-height: 1.75rem; }
+</style>
 <script src="https://cdn.tailwindcss.com"></script>
 <script>
     if (typeof tailwind !== 'undefined') {
@@ -53,6 +59,11 @@
         }
     });
 </script>
-@stack('scripts')
+{{-- Modal, style, dan script halaman Koperasi. Sebelumnya @push('modals'), @section('styles')
+     dan @section('scripts') tidak pernah dicetak, sehingga tabel/grafik/form tidak berfungsi. --}}
+@stack('modals')
+@yield('styles')
 @stack('styles')
+@yield('scripts')
+@stack('scripts')
 @endpush

@@ -20,7 +20,16 @@ class MemberPortalController extends Controller
         $anggota = auth()->user()->anggota;
         $transaksi = $anggota ? $anggota->transactions()->latest()->take(5)->get() : collect();
 
-        return view('koperasi.customer.dashboard', compact('anggota', 'transaksi'));
+        // Pinjaman berjalan milik anggota ini saja (sebelumnya kartu menampilkan Rp0 statis).
+        $pinjamanBerjalan = $anggota
+            ? $anggota->pinjaman()->whereIn('status', ['Aktif', 'Menunggak'])->get(['sisa_pinjaman', 'status'])
+            : collect();
+        $sisaPinjaman = (int) $pinjamanBerjalan->sum('sisa_pinjaman');
+        $statusPinjaman = $pinjamanBerjalan->contains('status', 'Menunggak')
+            ? 'Menunggak'
+            : ($pinjamanBerjalan->isNotEmpty() ? 'Aktif' : 'Tidak ada pinjaman berjalan');
+
+        return view('koperasi.customer.dashboard', compact('anggota', 'transaksi', 'sisaPinjaman', 'statusPinjaman'));
     }
 
     public function simpanan()

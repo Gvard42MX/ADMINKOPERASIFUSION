@@ -42,35 +42,24 @@ class KoperasiDashboardController extends Controller
             ->take(5)
             ->get();
 
-        $months = [];
-        $pemasukanData = [];
-        $pengeluaranData = [];
-        $saldoData = [];
-        $runningSaldo = 100000000;
-
-        for ($i = 5; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
-            $months[] = $date->translatedFormat('M');
-
-            $income = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $date->year)
-                ->whereMonth('tanggal_transaksi', $date->month)
-                ->sum('nominal');
-
-            $expense = (int) Pinjaman::whereYear('tanggal_pengajuan', $date->year)
-                ->whereMonth('tanggal_pengajuan', $date->month)
-                ->sum('nominal_pinjaman');
-
-            $pemasukanData[] = $income;
-            $pengeluaranData[] = $expense;
-            $runningSaldo += ($income - $expense);
-            $saldoData[] = (int) max(0, $runningSaldo);
-        }
-
+        // Semua periode grafik dihitung dari data asli (sebelumnya mingguan/tahunan dan saldo awal
+        // Rp100 juta ditulis statis). Uang masuk = simpanan, uang keluar = pinjaman diajukan.
         $chartData = [
-            'labels' => $months,
-            'pemasukan' => $pemasukanData,
-            'pengeluaran' => $pengeluaranData,
-            'saldo' => $saldoData,
+            'mingguan' => $this->buildSeries(collect(range(6, 0))->map(fn (int $i) => [
+                now()->subDays($i)->translatedFormat('D'),
+                now()->subDays($i)->startOfDay(),
+                now()->subDays($i)->endOfDay(),
+            ])->all()),
+            'bulanan' => $this->buildSeries(collect(range(5, 0))->map(fn (int $i) => [
+                now()->subMonths($i)->translatedFormat('M'),
+                now()->subMonths($i)->startOfMonth(),
+                now()->subMonths($i)->endOfMonth(),
+            ])->all()),
+            'tahunan' => $this->buildSeries(collect(range(3, 0))->map(fn (int $i) => [
+                (string) now()->subYears($i)->year,
+                now()->subYears($i)->startOfYear(),
+                now()->subYears($i)->endOfYear(),
+            ])->all()),
         ];
 
         return view('koperasi.dashboard', compact(
@@ -89,5 +78,36 @@ class KoperasiDashboardController extends Controller
             'dbTransactions',
             'chartData'
         ));
+    }
+
+    /**
+     * @param  array<int, array{0:string,1:\Carbon\CarbonInterface,2:\Carbon\CarbonInterface}>  $periods
+     * @return array{labels:array<int,string>,pemasukan:array<int,int>,pengeluaran:array<int,int>,saldo:array<int,int>}
+     */
+    private function buildSeries(array $periods): array
+    {
+        $firstStart = $periods[0][1]->toDateString();
+
+        // Saldo berjalan dimulai dari akumulasi sebelum periode pertama.
+        $runningSaldo = (int) TransaksiSimpanan::whereDate('tanggal_transaksi', '<', $firstStart)->sum('nominal')
+            - (int) Pinjaman::whereDate('tanggal_pengajuan', '<', $firstStart)->sum('nominal_pinjaman');
+
+        $series = ['labels' => [], 'pemasukan' => [], 'pengeluaran' => [], 'saldo' => []];
+
+        foreach ($periods as [$label, $start, $end]) {
+            $income = (int) TransaksiSimpanan::whereBetween('tanggal_transaksi', [$start->toDateString(), $end->toDateString()])
+                ->sum('nominal');
+            $expense = (int) Pinjaman::whereBetween('tanggal_pengajuan', [$start->toDateString(), $end->toDateString()])
+                ->sum('nominal_pinjaman');
+
+            $runningSaldo += $income - $expense;
+
+            $series['labels'][] = $label;
+            $series['pemasukan'][] = $income;
+            $series['pengeluaran'][] = $expense;
+            $series['saldo'][] = $runningSaldo;
+        }
+
+        return $series;
     }
 }

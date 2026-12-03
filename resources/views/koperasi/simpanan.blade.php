@@ -48,8 +48,7 @@
                 <p class="text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Simpanan</p>
             </div>
             <div class="flex items-baseline justify-between mt-2">
-                <h3 class="text-xl font-extrabold text-[#0F172A]" id="metric-total">Rp {{ number_format((int) $totalSimpanan, 0, ',', '.') }}</h3>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">+12.5%</span>
+                <h3 class="text-xl font-extrabold text-[#0F172A] whitespace-nowrap" id="metric-total">Rp {{ number_format((int) $totalSimpanan, 0, ',', '.') }}</h3>
             </div>
         </div>
 

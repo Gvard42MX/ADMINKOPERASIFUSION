@@ -184,31 +184,48 @@
                     <h4 class="text-xs font-bold text-[#0F172A] uppercase tracking-wider">Ringkasan Keuangan</h4>
                     <p class="text-[11px] text-[#64748B] mt-1">Ulasan rata-rata aktivitas uang kas.</p>
                     
+                    @php
+                        $bulanan = $chartData['bulanan'];
+                        $jumlahBulan = max(1, count($bulanan['labels']));
+                        $rataMasuk = array_sum($bulanan['pemasukan']) / $jumlahBulan;
+                        $rataKeluar = array_sum($bulanan['pengeluaran']) / $jumlahBulan;
+                        $perubahanSaldo = array_sum($bulanan['pemasukan']) - array_sum($bulanan['pengeluaran']);
+                    @endphp
                     <div class="mt-5 space-y-3.5">
                         <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
-                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Rata-rata Uang Masuk</span>
-                            <span class="text-sm font-extrabold text-[#0F172A] mt-1 block">Rp 458,3 Juta <span class="text-xs text-emerald-600 font-semibold ml-1">+12%</span></span>
+                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Rata-rata Uang Masuk / Bulan</span>
+                            <span class="text-sm font-extrabold text-[#0F172A] mt-1 block">Rp {{ number_format($rataMasuk, 0, ',', '.') }}</span>
                         </div>
 
                         <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
-                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Rata-rata Uang Keluar</span>
-                            <span class="text-sm font-extrabold text-[#0F172A] mt-1 block">Rp 165,0 Juta <span class="text-xs text-rose-600 font-semibold ml-1">-4%</span></span>
+                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Rata-rata Uang Keluar / Bulan</span>
+                            <span class="text-sm font-extrabold text-[#0F172A] mt-1 block">Rp {{ number_format($rataKeluar, 0, ',', '.') }}</span>
                         </div>
 
                         <div class="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-3.5">
-                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Kenaikan Saldo Kas</span>
-                            <span class="text-sm font-extrabold text-[#0F172A] mt-1 block">+14.2% <span class="text-[10px] text-emerald-600 font-semibold ml-1">Per Tahun</span></span>
+                            <span class="text-[10px] text-[#64748B] font-bold uppercase tracking-wider block">Perubahan Saldo (6 Bulan)</span>
+                            <span class="text-sm font-extrabold mt-1 block {{ $perubahanSaldo >= 0 ? 'text-emerald-600' : 'text-rose-600' }}">{{ $perubahanSaldo >= 0 ? '+' : '-' }}Rp {{ number_format(abs($perubahanSaldo), 0, ',', '.') }}</span>
                         </div>
                     </div>
                 </div>
 
+                @if($totalKas > 0)
                 <div class="bg-blue-50/70 border border-blue-200/60 rounded-xl p-4 flex items-center gap-3">
                     <i data-lucide="shield-check" class="w-8 h-8 text-[#2563EB] shrink-0"></i>
                     <div>
-                        <p class="text-xs font-bold text-[#0F172A]">Kondisi Keuangan Sehat</p>
-                        <p class="text-[10px] text-[#64748B] mt-0.5">Uang kas likuid &amp; siap tersedia.</p>
+                        <p class="text-xs font-bold text-[#0F172A]">Kas Tersedia</p>
+                        <p class="text-[10px] text-[#64748B] mt-0.5">Simpanan anggota melebihi pinjaman berjalan.</p>
                     </div>
                 </div>
+                @else
+                <div class="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-center gap-3">
+                    <i data-lucide="alert-triangle" class="w-8 h-8 text-amber-600 shrink-0"></i>
+                    <div>
+                        <p class="text-xs font-bold text-[#0F172A]">Perlu Perhatian</p>
+                        <p class="text-[10px] text-[#64748B] mt-0.5">Pinjaman berjalan melebihi total simpanan anggota.</p>
+                    </div>
+                </div>
+                @endif
             </div>
 
         </div>
@@ -346,26 +363,7 @@
         // Chart Configuration & Setup
         const ctx = document.getElementById('cashFlowChart').getContext('2d');
         
-        const chartData = {
-            mingguan: {
-                labels: ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'],
-                pemasukan: [1200000, 1900000, 3000000, 2500000, 2200000, 3500000, 4200000],
-                pengeluaran: [800000, 1500000, 1200000, 1100000, 1300000, 900000, 1000000],
-                saldo: [400000, 800000, 2600000, 4000000, 4900000, 7500000, 10700000]
-            },
-            bulanan: {
-                labels: {!! json_encode($chartData['labels']) !!},
-                pemasukan: {!! json_encode($chartData['pemasukan']) !!},
-                pengeluaran: {!! json_encode($chartData['pengeluaran']) !!},
-                saldo: {!! json_encode($chartData['saldo']) !!}
-            },
-            tahunan: {
-                labels: ['2023', '2024', '2025', '2026'],
-                pemasukan: [1800000000, 2400000000, 3200000000, {!! array_sum($chartData['pemasukan']) * 2 !!}],
-                pengeluaran: [1200000000, 1500000000, 1900000000, {!! array_sum($chartData['pengeluaran']) * 2 !!}],
-                saldo: [600000000, 1500000000, 2800000000, {!! end($chartData['saldo']) !!}]
-            }
-        };
+        const chartData = @json($chartData);
 
         let currentPeriod = 'bulanan';
 
@@ -468,8 +466,11 @@
                             color: tickColor,
                             font: { family: 'Plus Jakarta Sans', size: 11 },
                             callback: function(value) {
-                                if (value >= 1000000000) { return (value / 1000000000).toFixed(1) + ' M'; }
-                                if (value >= 1000000) { return (value / 1000000).toFixed(0) + ' Jt'; }
+                                const abs = Math.abs(value);
+                                const sign = value < 0 ? '-' : '';
+                                if (abs >= 1000000000) { return sign + (abs / 1000000000).toFixed(1) + ' M'; }
+                                if (abs >= 1000000) { return sign + (abs / 1000000).toFixed(1).replace('.0', '') + ' Jt'; }
+                                if (abs >= 1000) { return sign + (abs / 1000).toFixed(0) + ' rb'; }
                                 return value;
                             }
                         }

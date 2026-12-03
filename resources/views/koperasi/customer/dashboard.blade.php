@@ -260,14 +260,14 @@
                     <div class="stat-icon-box">
                         <i data-lucide="credit-card"></i>
                     </div>
-                    <div class="stat-label">• Total Pinjaman</div>
+                    <div class="stat-label">• Sisa Pinjaman Berjalan</div>
                 </div>
                 <div class="stat-value">
-                    Rp0
+                    Rp{{ number_format($sisaPinjaman ?? 0, 0, ',', '.') }}
                 </div>
             </div>
             <div class="stat-footer">
-                <span>Status: Aktif</span>
+                <span>Status: {{ $statusPinjaman ?? '-' }}</span>
                 <a href="{{ route('koperasi.member.pinjaman') }}" class="stat-link">
                     Detail Pinjaman →
                 </a>

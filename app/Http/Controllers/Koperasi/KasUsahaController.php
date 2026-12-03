@@ -14,15 +14,14 @@ class KasUsahaController extends Controller
         $dbIncoming = TransaksiKasUsaha::whereIn('jenis_transaksi', ['PENERIMAAN', 'MODAL'])->sum('nominal');
         $dbOutgoing = TransaksiKasUsaha::where('jenis_transaksi', 'PENGELUARAN')->sum('nominal');
 
-        $baseIncomingOffset = 12000000000 - 36550000;
-        $baseOutgoingOffset = 8500000000 - 2900000;
-
-        $totalPenerimaan = $baseIncomingOffset + $dbIncoming;
-        $totalPengeluaran = $baseOutgoingOffset + $dbOutgoing;
+        // Hanya dari transaksi tercatat. Sebelumnya ditambah offset statis (Rp12 M / Rp8,5 M)
+        // dan saldo awal Rp11,35 jt sehingga angka di layar tidak sesuai data.
+        $totalPenerimaan = (int) $dbIncoming;
+        $totalPengeluaran = (int) $dbOutgoing;
         $saldoKas = $totalPenerimaan - $totalPengeluaran;
 
         $rawTransactions = TransaksiKasUsaha::orderBy('tanggal', 'asc')->orderBy('id', 'asc')->get();
-        $runningSaldo = 11350000;
+        $runningSaldo = 0;
         $transactionsWithSaldo = [];
 
         foreach ($rawTransactions as $tx) {

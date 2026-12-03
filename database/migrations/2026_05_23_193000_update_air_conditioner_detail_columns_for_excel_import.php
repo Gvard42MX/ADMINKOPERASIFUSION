@@ -23,7 +23,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('air_conditioner_details', function (Blueprint $table) {
-            $table->unsignedDecimal('dimension', 4, 1)->change();
+            $table->decimal('dimension', 4, 1)->unsigned()->change();
             $table->unsignedInteger('power_rating')->change();
         });
     }
