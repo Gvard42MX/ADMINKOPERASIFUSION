@@ -249,7 +249,7 @@
 @section('scripts')
     <script>
         // Data sets passed from Controller
-        const realDataList = {!! json_encode($realTransactions) !!};
+        const realDataList = @json($realTransactions);
         const realTotalSaldo = "{{ number_format($realSaldoAkhir, 0, ',', '.') }}";
         const realTotalIn = "{{ number_format($realTotalPemasukan, 0, ',', '.') }}";
         const realTotalOut = "{{ number_format($realTotalPengeluaran, 0, ',', '.') }}";

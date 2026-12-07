@@ -13,7 +13,9 @@ use App\Services\Koperasi\CaptchaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\Rule;
 
 class RegisterController extends Controller
 {
@@ -24,10 +26,19 @@ class RegisterController extends Controller
 
     public function register(Request $request)
     {
+        $emailInput = strtolower(trim((string) $request->input('email')));
+        $nikInput = trim((string) $request->input('nik'));
+
+        $pendingUser = User::where('email', $emailInput)
+            ->where('nik', $nikInput)
+            ->whereNull('email_verified_at')
+            ->where('role', UserRole::ANGGOTA_KOPERASI->value)
+            ->first();
+
         $request->validate([
             'nama_lengkap' => 'required|string|max:255|regex:/^[a-zA-Z\s]+$/',
-            'nik' => 'required|numeric|digits:16|unique:users,nik',
-            'email' => 'required|string|email|max:255|unique:users,email',
+            'nik' => ['required', 'numeric', 'digits:16', Rule::unique('users', 'nik')->ignore($pendingUser?->id)],
+            'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($pendingUser?->id)],
             'alamat' => 'required|string|min:10|max:500',
             'no_hp' => 'required|numeric|digits_between:9,15',
             'password' => 'required|string|min:8',
@@ -58,43 +69,63 @@ class RegisterController extends Controller
                 ->withInput($request->except('password', 'captcha'));
         }
 
-        $email = strtolower(trim((string) $request->input('email')));
+        $email = $emailInput;
         $otp = (string) random_int(100000, 999999);
 
-        $user = DB::transaction(function () use ($request, $email, $otp) {
-            $user = User::create([
-                'name' => trim((string) $request->input('nama_lengkap')),
-                'nama_lengkap' => trim((string) $request->input('nama_lengkap')),
-                'nik' => trim((string) $request->input('nik')),
+        try {
+            $user = DB::transaction(function () use ($request, $email, $nikInput, $otp, $pendingUser) {
+                $payload = [
+                    'name' => trim((string) $request->input('nama_lengkap')),
+                    'nama_lengkap' => trim((string) $request->input('nama_lengkap')),
+                    'nik' => $nikInput,
+                    'email' => $email,
+                    'alamat' => trim((string) $request->input('alamat')),
+                    'no_hp' => trim((string) $request->input('no_hp')),
+                    'password' => Hash::make((string) $request->input('password')),
+                    'email_verified_at' => null,
+                    'role' => UserRole::ANGGOTA_KOPERASI->value,
+                ];
+
+                if ($pendingUser) {
+                    $pendingUser->update($payload);
+                    $user = $pendingUser->fresh();
+                } else {
+                    $user = User::create($payload);
+                }
+
+                OtpVerification::where('email', $user->email)
+                    ->where('type', 'register')
+                    ->delete();
+
+                OtpVerification::create([
+                    'email' => $user->email,
+                    'code' => Hash::make($otp),
+                    'type' => 'register',
+                    'expires_at' => now()->addMinutes(5),
+                    'attempts' => 0,
+                ]);
+
+                Mail::to($user->email)->send(new OtpMail($otp, 'register'));
+
+                return $user;
+            });
+        } catch (\Throwable $e) {
+            Log::error('OTP mail failed during registration', [
                 'email' => $email,
-                'alamat' => trim((string) $request->input('alamat')),
-                'no_hp' => trim((string) $request->input('no_hp')),
-                'password' => Hash::make((string) $request->input('password')),
-                'email_verified_at' => null,
-                'role' => UserRole::ANGGOTA_KOPERASI->value,
+                'error' => $e->getMessage(),
             ]);
 
-            OtpVerification::where('email', $user->email)
-                ->where('type', 'register')
-                ->delete();
-
-            OtpVerification::create([
-                'email' => $user->email,
-                'code' => Hash::make($otp),
-                'type' => 'register',
-                'expires_at' => now()->addMinutes(5),
-                'attempts' => 0,
-            ]);
-
-            return $user;
-        });
+            return back()
+                ->withInput($request->except('password', 'captcha'))
+                ->withErrors([
+                    'email' => 'Gagal mengirim kode OTP ke email. Pastikan konfigurasi SMTP email server sudah benar atau hubungi administrator.',
+                ]);
+        }
 
         session([
             'register_email' => $user->email,
             'register_otp_sent_at' => now(),
         ]);
-
-        Mail::to($user->email)->send(new OtpMail($otp, 'register'));
 
         return redirect()
             ->route('register.verify')
@@ -235,21 +266,32 @@ class RegisterController extends Controller
 
         $otp = (string) random_int(100000, 999999);
 
-        OtpVerification::where('email', $email)->where('type', 'register')->delete();
-        OtpVerification::create([
-            'email' => $email,
-            'code' => Hash::make($otp),
-            'type' => 'register',
-            'expires_at' => now()->addMinutes(5),
-            'attempts' => 0,
-        ]);
+        try {
+            DB::transaction(function () use ($email, $otp) {
+                OtpVerification::where('email', $email)->where('type', 'register')->delete();
+                OtpVerification::create([
+                    'email' => $email,
+                    'code' => Hash::make($otp),
+                    'type' => 'register',
+                    'expires_at' => now()->addMinutes(5),
+                    'attempts' => 0,
+                ]);
+
+                Mail::to($email)->send(new OtpMail($otp, 'register'));
+            });
+        } catch (\Throwable $e) {
+            Log::error('OTP mail resend failed during registration', [
+                'email' => $email,
+                'error' => $e->getMessage(),
+            ]);
+
+            return back()->with('error', 'Gagal mengirim ulang kode OTP. Pastikan konfigurasi SMTP email server sudah benar.');
+        }
 
         session([
             'register_email' => $email,
             'register_otp_sent_at' => now(),
         ]);
-
-        Mail::to($email)->send(new OtpMail($otp, 'register'));
 
         return back()->with('success', 'Kode OTP baru telah dikirim ke email Anda.');
     }
