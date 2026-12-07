@@ -10,6 +10,7 @@ use App\Models\Koperasi\OtpVerification;
 use App\Models\User;
 use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\CaptchaService;
+use App\Services\Koperasi\OtpDeliveryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -105,7 +106,7 @@ class RegisterController extends Controller
                     'attempts' => 0,
                 ]);
 
-                Mail::to($user->email)->send(new OtpMail($otp, 'register'));
+                OtpDeliveryService::send($user->email, $otp, 'register');
 
                 return $user;
             });
@@ -118,7 +119,10 @@ class RegisterController extends Controller
             return back()
                 ->withInput($request->except('password', 'captcha'))
                 ->withErrors([
-                    'email' => 'Gagal mengirim kode OTP ke email. Pastikan konfigurasi SMTP email server sudah benar atau hubungi administrator.',
+                    'email' => OtpDeliveryService::userFacingErrorMessage(
+                        $e,
+                        'Gagal mengirim kode OTP ke email. Pastikan konfigurasi SMTP email server sudah benar atau hubungi administrator.'
+                    ),
                 ]);
         }
 
@@ -277,7 +281,7 @@ class RegisterController extends Controller
                     'attempts' => 0,
                 ]);
 
-                Mail::to($email)->send(new OtpMail($otp, 'register'));
+                OtpDeliveryService::send($email, $otp, 'register');
             });
         } catch (\Throwable $e) {
             Log::error('OTP mail resend failed during registration', [
@@ -285,7 +289,13 @@ class RegisterController extends Controller
                 'error' => $e->getMessage(),
             ]);
 
-            return back()->with('error', 'Gagal mengirim ulang kode OTP. Pastikan konfigurasi SMTP email server sudah benar.');
+            return back()->with(
+                'error',
+                OtpDeliveryService::userFacingErrorMessage(
+                    $e,
+                    'Gagal mengirim ulang kode OTP. Pastikan konfigurasi SMTP email server sudah benar.'
+                )
+            );
         }
 
         session([
