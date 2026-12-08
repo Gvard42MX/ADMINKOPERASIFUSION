@@ -17,10 +17,21 @@ class MemberPortalController extends Controller
 {
     public function dashboard()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $anggota = auth()->user()->anggota;
         $transaksi = $anggota ? $anggota->transactions()->latest()->take(5)->get() : collect();
 
-        return view('koperasi.customer.dashboard', compact('anggota', 'transaksi'));
+        // Pinjaman berjalan milik anggota ini saja (sebelumnya kartu menampilkan Rp0 statis).
+        $pinjamanBerjalan = $anggota
+            ? $anggota->pinjaman()->whereIn('status', ['Aktif', 'Menunggak'])->get(['sisa_pinjaman', 'status'])
+            : collect();
+        $sisaPinjaman = (int) $pinjamanBerjalan->sum('sisa_pinjaman');
+        $statusPinjaman = $pinjamanBerjalan->contains('status', 'Menunggak')
+            ? 'Menunggak'
+            : ($pinjamanBerjalan->isNotEmpty() ? 'Aktif' : 'Tidak ada pinjaman berjalan');
+
+        return view('koperasi.customer.dashboard', compact('anggota', 'transaksi', 'sisaPinjaman', 'statusPinjaman'));
     }
 
     public function simpanan()
@@ -30,13 +41,15 @@ class MemberPortalController extends Controller
             abort(404, 'Data anggota belum terhubung dengan akun Anda.');
         }
 
-        $transaksi = $anggota->transactions()->latest()->get();
+        $transaksi = $anggota->transactions()->withoutGlobalScope(\App\Models\Koperasi\TransaksiSimpanan::SCOPE_BERLAKU)->latest()->get();
 
         return view('koperasi.customer.simpanan', compact('anggota', 'transaksi'));
     }
 
     public function pinjaman()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $anggota = auth()->user()->anggota;
         if (!$anggota) {
             abort(404, 'Data anggota belum terhubung dengan akun Anda.');
@@ -158,6 +171,7 @@ class MemberPortalController extends Controller
         DB::transaction(function () use ($pinjaman, $buktiPath, $namaAsli, $keterangan) {
             PengajuanVerifikasi::create([
                 'user_id' => auth()->id(),
+                'pinjaman_id' => $pinjaman->id,
                 'jenis' => PengajuanVerifikasi::JENIS_PEMBAYARAN,
                 'file_path' => $buktiPath,
                 'nama_file_asli' => $namaAsli,
@@ -187,7 +201,7 @@ class MemberPortalController extends Controller
             abort(404, 'Data anggota belum terhubung dengan akun Anda.');
         }
 
-        $transaksi = $anggota->transactions()->latest()->get();
+        $transaksi = $anggota->transactions()->withoutGlobalScope(\App\Models\Koperasi\TransaksiSimpanan::SCOPE_BERLAKU)->latest()->get();
 
         return view('koperasi.customer.riwayat', compact('anggota', 'transaksi'));
     }

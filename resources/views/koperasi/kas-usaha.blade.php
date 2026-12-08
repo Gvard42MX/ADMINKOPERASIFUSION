@@ -538,7 +538,7 @@
                 tr.innerHTML = `
                     <td class="py-4 px-4 text-xs text-[#64748B] font-medium">${formattedDate}</td>
                     <td class="py-4 px-4 text-xs">${typeBadge}</td>
-                    <td class="py-4 px-4 text-xs text-[#0F172A] font-semibold truncate max-w-[200px]" title="${tx.keterangan}">${tx.keterangan}</td>
+                    <td class="py-4 px-4 text-xs text-[#0F172A] font-semibold truncate max-w-[200px]" title="${kopEsc(tx.keterangan)}">${kopEsc(tx.keterangan)}</td>
                     <td class="py-4 px-4 text-xs">${nominalFormatted}</td>
                     <td class="py-4 px-4 text-xs font-bold text-[#0F172A]">Rp ${tx.saldo_akhir.toLocaleString('id-ID')}</td>
                     <td class="py-4 px-4 text-center">

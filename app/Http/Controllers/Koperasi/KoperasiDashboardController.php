@@ -3,22 +3,28 @@
 namespace App\Http\Controllers\Koperasi;
 
 use App\Http\Controllers\Controller;
-use App\Models\Koperasi\AnggotaKoperasi;
 use App\Models\Koperasi\Pinjaman;
 use App\Models\Koperasi\TransaksiSimpanan;
+use App\Services\Koperasi\KoperasiSummaryService;
+use App\Services\Koperasi\PinjamanDendaService;
 
 class KoperasiDashboardController extends Controller
 {
     public function index()
     {
-        $totalPokok = (int) AnggotaKoperasi::sum('simpanan_pokok');
-        $totalWajib = (int) AnggotaKoperasi::sum('simpanan_wajib');
-        $totalSukarela = (int) AnggotaKoperasi::sum('simpanan_sukarela');
-        $totalSimpanan = $totalPokok + $totalWajib + $totalSukarela;
+        PinjamanDendaService::sinkronHarianJikaPerlu();
 
-        $totalPlafond = (int) Pinjaman::sum('nominal_pinjaman');
-        $totalPinjamanBerjalan = (int) Pinjaman::whereIn('status', ['Aktif', 'Menunggak'])->sum('sisa_pinjaman');
-        $totalPinjamanPaid = $totalPlafond - (int) Pinjaman::sum('sisa_pinjaman');
+        $ringkasan = KoperasiSummaryService::ringkasan();
+        $totalPokok = $ringkasan['simpanan_pokok'];
+        $totalWajib = $ringkasan['simpanan_wajib'];
+        $totalSukarela = $ringkasan['simpanan_sukarela'];
+        $totalSimpanan = $ringkasan['total_simpanan'];
+
+        // Plafond & terbayar hanya untuk pinjaman yang benar-benar disalurkan. Rumus lama
+        // (plafond - sisa) menghasilkan angka negatif karena sisa sudah termasuk bunga.
+        $totalPlafond = $ringkasan['plafond_disalurkan'];
+        $totalPinjamanBerjalan = $ringkasan['pinjaman_berjalan_sisa'];
+        $totalPinjamanPaid = $ringkasan['pinjaman_terbayar'];
 
         $totalKas = max(0, $totalSimpanan - $totalPinjamanBerjalan);
         $kasBank = round($totalKas * 0.9);
@@ -42,35 +48,24 @@ class KoperasiDashboardController extends Controller
             ->take(5)
             ->get();
 
-        $months = [];
-        $pemasukanData = [];
-        $pengeluaranData = [];
-        $saldoData = [];
-        $runningSaldo = 100000000;
-
-        for ($i = 5; $i >= 0; $i--) {
-            $date = now()->subMonths($i);
-            $months[] = $date->translatedFormat('M');
-
-            $income = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $date->year)
-                ->whereMonth('tanggal_transaksi', $date->month)
-                ->sum('nominal');
-
-            $expense = (int) Pinjaman::whereYear('tanggal_pengajuan', $date->year)
-                ->whereMonth('tanggal_pengajuan', $date->month)
-                ->sum('nominal_pinjaman');
-
-            $pemasukanData[] = $income;
-            $pengeluaranData[] = $expense;
-            $runningSaldo += ($income - $expense);
-            $saldoData[] = (int) max(0, $runningSaldo);
-        }
-
+        // Semua periode grafik dihitung dari data asli (sebelumnya mingguan/tahunan dan saldo awal
+        // Rp100 juta ditulis statis). Uang masuk = simpanan, uang keluar = pinjaman diajukan.
         $chartData = [
-            'labels' => $months,
-            'pemasukan' => $pemasukanData,
-            'pengeluaran' => $pengeluaranData,
-            'saldo' => $saldoData,
+            'mingguan' => KoperasiSummaryService::arusDana(collect(range(6, 0))->map(fn (int $i) => [
+                now()->subDays($i)->translatedFormat('D'),
+                now()->subDays($i)->startOfDay(),
+                now()->subDays($i)->endOfDay(),
+            ])->all()),
+            'bulanan' => KoperasiSummaryService::arusDana(collect(range(5, 0))->map(fn (int $i) => [
+                now()->subMonthsNoOverflow($i)->translatedFormat('M'),
+                now()->subMonthsNoOverflow($i)->startOfMonth(),
+                now()->subMonthsNoOverflow($i)->endOfMonth(),
+            ])->all()),
+            'tahunan' => KoperasiSummaryService::arusDana(collect(range(3, 0))->map(fn (int $i) => [
+                (string) now()->subYears($i)->year,
+                now()->subYears($i)->startOfYear(),
+                now()->subYears($i)->endOfYear(),
+            ])->all()),
         ];
 
         return view('koperasi.dashboard', compact(

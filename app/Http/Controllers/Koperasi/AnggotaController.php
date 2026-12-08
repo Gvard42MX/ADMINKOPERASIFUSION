@@ -211,6 +211,22 @@ class AnggotaController extends Controller
 
     public function destroy(AnggotaKoperasi $anggota)
     {
+        // Menghapus anggota ikut menghapus (cascade) seluruh pinjaman & transaksi simpanannya,
+        // jadi tolak bila masih ada kewajiban atau saldo yang berjalan.
+        $pinjamanBerjalan = $anggota->pinjaman()->whereIn('status', ['Pengajuan', 'Aktif', 'Menunggak'])->count();
+        $saldo = (int) $anggota->simpanan_pokok + (int) $anggota->simpanan_wajib + (int) $anggota->simpanan_sukarela;
+
+        if ($pinjamanBerjalan > 0 || $saldo > 0) {
+            return redirect()->route('koperasi.anggota.index')->with(
+                'error',
+                'Anggota ' . $anggota->nama . ' tidak dapat dihapus karena masih memiliki '
+                . ($pinjamanBerjalan > 0 ? $pinjamanBerjalan . ' pinjaman berjalan/pengajuan' : '')
+                . ($pinjamanBerjalan > 0 && $saldo > 0 ? ' dan ' : '')
+                . ($saldo > 0 ? 'saldo simpanan Rp' . number_format($saldo, 0, ',', '.') : '')
+                . '. Selesaikan terlebih dahulu.'
+            );
+        }
+
         $before = $anggota->toArray();
         $anggota->delete();
         AuditService::catat('hapus_anggota', null, $before, null, 'Menghapus anggota ' . ($before['nama'] ?? '-') . '.');

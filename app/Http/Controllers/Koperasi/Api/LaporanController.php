@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Koperasi\Api;
 use App\Http\Controllers\Controller;
 use App\Mail\Koperasi\LaporanKeuanganMail;
 use App\Models\Koperasi\JurnalKeuangan;
+use App\Services\Koperasi\AuditService;
 use App\Support\Koperasi\SimplePdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -65,7 +66,7 @@ class LaporanController extends Controller
         $stream = fopen('php://temp', 'r+');
         fputcsv($stream, ['Tanggal', 'Jenis', 'Arah', 'ID Anggota', 'Anggota', 'Nomor Bukti', 'Keterangan', 'Nominal']);
         foreach ($table as $line) {
-            fputcsv($stream, $line);
+            fputcsv($stream, array_map([\App\Exports\Koperasi\LaporanExport::class, 'safeCell'], $line));
         }
         rewind($stream);
         $contents = "\xEF\xBB\xBF" . stream_get_contents($stream);
@@ -110,10 +111,21 @@ class LaporanController extends Controller
         ]);
 
         $pdfData = file_get_contents($request->file('pdf')->getRealPath());
-        $namaFile = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($request->input('filename') ?? 'Laporan-Keuangan.pdf'));
-        $periode = $request->input('periode') ?? 'Semua Periode';
+        $baseName = pathinfo((string) ($request->input('filename') ?? 'Laporan-Keuangan'), PATHINFO_FILENAME);
+        $safeBase = preg_replace('/[^A-Za-z0-9._-]/', '_', $baseName) ?: 'Laporan-Keuangan';
+        $namaFile = $safeBase . '.pdf';
+        $periode = (string) ($request->input('periode') ?? 'Semua Periode');
+        $recipient = strtolower(trim((string) $request->input('email')));
 
-        Mail::to($request->input('email'))->send(new LaporanKeuanganMail($periode, $pdfData, $namaFile));
+        Mail::to($recipient)->send(new LaporanKeuanganMail($periode, $pdfData, $namaFile));
+
+        AuditService::catat(
+            'kirim_email_laporan',
+            auth()->user(),
+            null,
+            ['email' => $recipient, 'periode' => $periode, 'filename' => $namaFile],
+            'Mengirim laporan keuangan ke ' . $recipient . '.'
+        );
 
         return response()->json([
             'success' => true,

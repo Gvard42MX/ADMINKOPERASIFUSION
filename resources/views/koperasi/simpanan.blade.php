@@ -48,8 +48,7 @@
                 <p class="text-xs font-bold text-[#64748B] uppercase tracking-wider">Total Simpanan</p>
             </div>
             <div class="flex items-baseline justify-between mt-2">
-                <h3 class="text-xl font-extrabold text-[#0F172A]" id="metric-total">Rp {{ number_format((int) $totalSimpanan, 0, ',', '.') }}</h3>
-                <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">+12.5%</span>
+                <h3 class="text-xl font-extrabold text-[#0F172A] whitespace-nowrap" id="metric-total">Rp {{ number_format((int) $totalSimpanan, 0, ',', '.') }}</h3>
             </div>
         </div>
 
@@ -661,11 +660,11 @@
                 }
 
                 tr.innerHTML = `
-                    <td class="py-4 px-4 text-xs text-[#64748B] w-[15%]">${tx.date}</td>
+                    <td class="py-4 px-4 text-xs text-[#64748B] w-[15%]">${kopEsc(tx.date)}</td>
                     <td class="py-4 px-4 text-xs font-semibold text-[#2563EB] w-[15%]">
-                        <span class="bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-md text-xs">${tx.memberId}</span>
+                        <span class="bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-md text-xs">${kopEsc(tx.memberId)}</span>
                     </td>
-                    <td class="py-4 px-4 text-xs font-bold text-[#0F172A] w-[25%]"><a href="{{ route('koperasi.anggota.index') }}/${tx.memberDbId}" class="hover:text-[#2563EB] hover:underline transition-colors">${tx.name}</a></td>
+                    <td class="py-4 px-4 text-xs font-bold text-[#0F172A] w-[25%]"><a href="{{ route('koperasi.anggota.index') }}/${tx.memberDbId}" class="hover:text-[#2563EB] hover:underline transition-colors">${kopEsc(tx.name)}</a></td>
                     <td class="py-4 px-4 text-xs w-[15%]">${typeBadge}</td>
                     <td class="py-4 px-4 text-xs font-extrabold text-[#0F172A] w-[10%]">Rp ${tx.amount.toLocaleString('id-ID')}</td>
                     <td class="py-4 px-4 text-xs w-[10%]">${statusBadge}</td>

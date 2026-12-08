@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('air_conditioner_details', function (Blueprint $table) {
             $table->foreignUuid('asset_id')->primary()->constrained('assets')->cascadeOnDelete();
             $table->string('brand');
-            $table->unsignedDecimal('dimension', 4, 1);
+            $table->decimal('dimension', 4, 1)->unsigned();
             $table->unsignedInteger('power_rating');
             $table->timestamps();
         });

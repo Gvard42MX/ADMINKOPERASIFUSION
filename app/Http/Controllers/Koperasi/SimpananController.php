@@ -8,6 +8,7 @@ use App\Imports\Koperasi\SimpananImport;
 use App\Models\Koperasi\AnggotaKoperasi;
 use App\Models\Koperasi\TransaksiSimpanan;
 use App\Services\Koperasi\AuditService;
+use App\Services\Koperasi\LedgerService;
 use App\Support\Koperasi\SimplePdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,14 +34,15 @@ class SimpananController extends Controller
             'name' => optional($tx->anggota)->nama ?? 'N/A',
             'type' => $tx->jenis_simpanan,
             'amount' => (int) $tx->nominal,
+            'arah' => $tx->arah ?? 'MASUK',
             'status' => $tx->status,
             'keterangan' => $tx->keterangan ?? '-',
         ]);
 
-        $totalSimpanan = (int) TransaksiSimpanan::sum('nominal');
-        $totalPokok = (int) TransaksiSimpanan::where('jenis_simpanan', 'Pokok')->sum('nominal');
-        $totalWajib = (int) TransaksiSimpanan::where('jenis_simpanan', 'Wajib')->sum('nominal');
-        $totalSukarela = (int) TransaksiSimpanan::where('jenis_simpanan', 'Sukarela')->sum('nominal');
+        $totalSimpanan = (int) TransaksiSimpanan::query()->sum(TransaksiSimpanan::nominalBersih());
+        $totalPokok = (int) TransaksiSimpanan::where('jenis_simpanan', 'Pokok')->sum(TransaksiSimpanan::nominalBersih());
+        $totalWajib = (int) TransaksiSimpanan::where('jenis_simpanan', 'Wajib')->sum(TransaksiSimpanan::nominalBersih());
+        $totalSukarela = (int) TransaksiSimpanan::where('jenis_simpanan', 'Sukarela')->sum(TransaksiSimpanan::nominalBersih());
 
         $divisor = $totalSimpanan >= 1000000000 ? 1000000000 : 1000000;
         $unitName = $totalSimpanan >= 1000000000 ? 'Miliar' : 'Juta';
@@ -53,7 +55,7 @@ class SimpananController extends Controller
         for ($i = 0; $i < 30; $i++) {
             $date = $dailyStart->copy()->addDays($i);
             $dailyLabels[] = $date->format('d M');
-            $sumUntilDay = (int) TransaksiSimpanan::where('tanggal_transaksi', '<=', $date->toDateString())->sum('nominal');
+            $sumUntilDay = (int) TransaksiSimpanan::where('tanggal_transaksi', '<=', $date->toDateString())->sum(TransaksiSimpanan::nominalBersih());
             $dailyData[] = round($sumUntilDay / $divisor, 2);
         }
 
@@ -62,28 +64,28 @@ class SimpananController extends Controller
         $initialBeforeThisMonth = (int) TransaksiSimpanan::where(function ($query) use ($currentYear, $currentMonth) {
             $query->whereYear('tanggal_transaksi', '<', $currentYear)
                 ->orWhere(fn ($q) => $q->whereYear('tanggal_transaksi', $currentYear)->whereMonth('tanggal_transaksi', '<', $currentMonth));
-        })->sum('nominal');
+        })->sum(TransaksiSimpanan::nominalBersih());
 
         foreach ([7, 14, 21, 31] as $day) {
             $sumThisMonth = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $currentYear)
                 ->whereMonth('tanggal_transaksi', $currentMonth)
                 ->whereDay('tanggal_transaksi', '<=', $day)
-                ->sum('nominal');
+                ->sum(TransaksiSimpanan::nominalBersih());
             $weeklyData[] = round(($initialBeforeThisMonth + $sumThisMonth) / $divisor, 2);
         }
 
         $monthlyLabels = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
         $monthlyData = [];
-        $initialBeforeThisYear = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', '<', $currentYear)->sum('nominal');
+        $initialBeforeThisYear = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', '<', $currentYear)->sum(TransaksiSimpanan::nominalBersih());
         for ($m = 1; $m <= 12; $m++) {
-            $sumUpToMonth = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $currentYear)->whereMonth('tanggal_transaksi', '<=', $m)->sum('nominal');
+            $sumUpToMonth = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $currentYear)->whereMonth('tanggal_transaksi', '<=', $m)->sum(TransaksiSimpanan::nominalBersih());
             $monthlyData[] = round(($initialBeforeThisYear + $sumUpToMonth) / $divisor, 2);
         }
 
         $quarterlyLabels = ['Triwulan 1', 'Triwulan 2', 'Triwulan 3', 'Triwulan 4'];
         $quarterlyData = [];
         for ($q = 1; $q <= 4; $q++) {
-            $sumUpToQuarter = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $currentYear)->whereMonth('tanggal_transaksi', '<=', $q * 3)->sum('nominal');
+            $sumUpToQuarter = (int) TransaksiSimpanan::whereYear('tanggal_transaksi', $currentYear)->whereMonth('tanggal_transaksi', '<=', $q * 3)->sum(TransaksiSimpanan::nominalBersih());
             $quarterlyData[] = round(($initialBeforeThisYear + $sumUpToQuarter) / $divisor, 2);
         }
 
@@ -91,7 +93,7 @@ class SimpananController extends Controller
         $yearlyData = [];
         for ($y = $currentYear - 3; $y <= $currentYear; $y++) {
             $yearlyLabels[] = (string) $y;
-            $yearlyData[] = round(((int) TransaksiSimpanan::whereYear('tanggal_transaksi', '<=', $y)->sum('nominal')) / $divisor, 2);
+            $yearlyData[] = round(((int) TransaksiSimpanan::whereYear('tanggal_transaksi', '<=', $y)->sum(TransaksiSimpanan::nominalBersih())) / $divisor, 2);
         }
 
         $chartDataSets = [
@@ -137,14 +139,19 @@ class SimpananController extends Controller
             $member->total_saldo = (int) $member->simpanan_pokok + (int) $member->simpanan_wajib + (int) $member->simpanan_sukarela;
             $member->save();
 
-            return TransaksiSimpanan::create([
+            $tx = TransaksiSimpanan::create([
                 'anggota_id' => $data['anggota_id'],
                 'jenis_simpanan' => $data['jenis_simpanan'],
                 'nominal' => $data['nominal'],
+                'arah' => 'MASUK',
                 'status' => $data['status'],
                 'tanggal_transaksi' => $data['tanggal_transaksi'],
                 'keterangan' => $data['keterangan'] ?? null,
             ]);
+
+            LedgerService::catatSimpanan($tx);
+
+            return $tx;
         });
 
         AuditService::catat('tambah_simpanan', $tx, null, $tx->toArray(), 'Menambahkan transaksi simpanan #' . $tx->id . '.');
@@ -183,7 +190,7 @@ class SimpananController extends Controller
 
         $before = $transaction->toArray();
 
-        DB::transaction(function () use ($data, $transaction) {
+        $error = DB::transaction(function () use ($data, $transaction) {
             $member = AnggotaKoperasi::lockForUpdate()->findOrFail($transaction->anggota_id);
             $field = match ($transaction->jenis_simpanan) {
                 'Pokok' => 'simpanan_pokok',
@@ -191,7 +198,16 @@ class SimpananController extends Controller
                 'Sukarela' => 'simpanan_sukarela',
             };
 
-            $member->{$field} = max(0, (int) $member->{$field} - (int) $transaction->nominal + (int) $data['nominal']);
+            // Setoran menambah saldo, penarikan mengurangi saldo. Batalkan efek nominal lama,
+            // lalu terapkan nominal baru sesuai arah transaksinya.
+            $tanda = ($transaction->arah ?? 'MASUK') === 'KELUAR' ? -1 : 1;
+            $saldoBaru = (int) $member->{$field} - $tanda * (int) $transaction->nominal + $tanda * (int) $data['nominal'];
+
+            if ($saldoBaru < 0) {
+                return 'Perubahan ditolak: saldo simpanan ' . strtolower($transaction->jenis_simpanan) . ' anggota akan menjadi negatif.';
+            }
+
+            $member->{$field} = $saldoBaru;
             $member->total_saldo = (int) $member->simpanan_pokok + (int) $member->simpanan_wajib + (int) $member->simpanan_sukarela;
             $member->save();
 
@@ -201,7 +217,15 @@ class SimpananController extends Controller
                 'tanggal_transaksi' => $data['tanggal_transaksi'],
                 'keterangan' => $data['keterangan'] ?? null,
             ]);
+
+            LedgerService::catatSimpanan($transaction->fresh());
+
+            return null;
         });
+
+        if ($error) {
+            return redirect()->back()->withInput()->with('error', $error);
+        }
 
         AuditService::catat('ubah_simpanan', $transaction->fresh(), $before, $transaction->fresh()->toArray(), 'Memperbarui transaksi simpanan #' . $transaction->id . '.');
 

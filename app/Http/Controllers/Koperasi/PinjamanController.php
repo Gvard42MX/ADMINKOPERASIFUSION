@@ -12,6 +12,7 @@ use App\Models\Koperasi\PengaturanBunga;
 use App\Models\Koperasi\Pinjaman;
 use App\Models\User;
 use App\Services\Koperasi\AuditService;
+use App\Services\Koperasi\LedgerService;
 use App\Services\Koperasi\PinjamanEligibilityService;
 use App\Support\Koperasi\BankPencairan;
 use App\Support\Koperasi\MetodePencairan;
@@ -26,6 +27,8 @@ class PinjamanController extends Controller
 {
     public function index()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $loans = Pinjaman::with(['anggota.user'])
             ->orderBy('tanggal_pengajuan', 'desc')
             ->orderBy('id', 'desc')
@@ -154,6 +157,7 @@ class PinjamanController extends Controller
             'dibuat_oleh' => auth()->id(),
         ]);
 
+        LedgerService::catatPencairanPinjaman($pinjaman);
         AuditService::catat('tambah_pinjaman', $pinjaman, null, $pinjaman->toArray(), 'Admin menambahkan pinjaman #' . $pinjaman->id . '.');
 
         return redirect()->route('koperasi.pinjaman.index')->with('success', 'Pengajuan pinjaman berhasil disimpan ke database.');
@@ -189,16 +193,33 @@ class PinjamanController extends Controller
             ? $request->file('bukti_potongan')->store('bukti-potongan', 'local')
             : $pinjaman->bukti_potongan;
 
-        $pinjaman->update([
-            'persentase_bunga' => $persen,
-            'total_bunga' => $totalBunga,
-            'potongan_admin' => $potongan,
-            'bukti_potongan' => $buktiPotongan,
-            'sisa_pinjaman' => (int) $pinjaman->nominal_pinjaman + $totalBunga,
-            'status' => 'Aktif',
-            'status_persetujuan' => 'Disetujui',
-            'diperbarui_oleh' => auth()->id(),
-        ]);
+        $sudahDiproses = false;
+        DB::transaction(function () use ($pinjaman, $persen, $totalBunga, $potongan, $buktiPotongan, &$sudahDiproses) {
+            // Kunci baris agar ACC ganda (klik dua kali / dua admin) tidak mencairkan dua kali.
+            $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+            if ($locked->status !== 'Pengajuan') {
+                $sudahDiproses = true;
+                return;
+            }
+
+            $locked->update([
+                'persentase_bunga' => $persen,
+                'total_bunga' => $totalBunga,
+                'potongan_admin' => $potongan,
+                'bukti_potongan' => $buktiPotongan,
+                'sisa_pinjaman' => (int) $locked->nominal_pinjaman + $totalBunga,
+                'status' => 'Aktif',
+                'status_persetujuan' => 'Disetujui',
+                'tanggal_pencairan' => now(),
+                'diperbarui_oleh' => auth()->id(),
+            ]);
+
+            LedgerService::catatPencairanPinjaman($locked->fresh());
+        });
+
+        if ($sudahDiproses) {
+            return redirect()->route('koperasi.pinjaman.index')->with('error', 'Pinjaman ini sudah diproses oleh admin lain.');
+        }
 
         AuditService::catat(
             'acc_pinjaman',
@@ -305,6 +326,10 @@ class PinjamanController extends Controller
             return redirect()->back()->with('error', 'Pinjaman ini sudah lunas.');
         }
 
+        if (!in_array($pinjaman->status, ['Aktif', 'Menunggak'], true)) {
+            return redirect()->back()->with('error', 'Pembayaran hanya dapat dicatat untuk pinjaman berstatus Aktif atau Menunggak.');
+        }
+
         $buktiPath = $request->hasFile('bukti_transfer')
             ? $request->file('bukti_transfer')->store('bukti-pembayaran', 'local')
             : null;
@@ -312,9 +337,11 @@ class PinjamanController extends Controller
         $tipe = $data['tipe'] ?? 'cicilan';
 
         if ($tipe === 'pelunasan') {
-            DB::transaction(function () use ($pinjaman, $buktiPath) {
+            DB::transaction(function () use ($pinjaman, $buktiPath, $data) {
                 $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
                 $before = $locked->toArray();
+                $dibayar = (int) $locked->sisa_pinjaman;
+                $denda = min((int) $locked->denda, $dibayar);
 
                 $locked->update([
                     'jumlah_cicilan_dibayar' => $locked->tenor,
@@ -326,6 +353,7 @@ class PinjamanController extends Controller
                     'diperbarui_oleh' => auth()->id(),
                 ]);
 
+                LedgerService::catatPembayaranPinjaman($locked, $dibayar - $denda, $denda, $data['tanggal_pembayaran'], $buktiPath, 'Pelunasan dipercepat pinjaman #' . $locked->id . '.');
                 AuditService::catat('pelunasan_pinjaman', $locked->fresh(), $before, $locked->fresh()->toArray(), 'Admin mencatat pelunasan dipercepat pinjaman #' . $locked->id . '.');
             });
 
@@ -334,7 +362,7 @@ class PinjamanController extends Controller
         }
 
         $errorMsg = null;
-        DB::transaction(function () use ($pinjaman, $buktiPath, &$errorMsg) {
+        DB::transaction(function () use ($pinjaman, $buktiPath, $data, &$errorMsg) {
             $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
             $remainingMonths = $locked->tenor - $locked->jumlah_cicilan_dibayar;
 
@@ -343,21 +371,36 @@ class PinjamanController extends Controller
                 return;
             }
 
-            $nominalCicilan = round(($locked->sisa_pinjaman - $locked->denda) / $remainingMonths);
+            // Sisa pinjaman sudah termasuk denda berjalan. Cicilan pokok+bunga dihitung tanpa denda,
+            // lalu denda yang tertagih ikut dibayar sehingga benar-benar keluar dari sisa pinjaman.
+            $denda = (int) $locked->denda;
+            $nominalCicilan = (int) round(($locked->sisa_pinjaman - $denda) / $remainingMonths);
             $newDibayar = $locked->jumlah_cicilan_dibayar + 1;
-            $newSisa = max(0, $locked->sisa_pinjaman - $nominalCicilan);
-            $newStatus = ($newDibayar >= $locked->tenor || $newSisa <= 0) ? 'Lunas' : $locked->status;
+            $newSisa = max(0, (int) $locked->sisa_pinjaman - $nominalCicilan - $denda);
+            $newStatus = ($newDibayar >= $locked->tenor || $newSisa <= 0) ? 'Lunas' : 'Aktif';
             $before = $locked->toArray();
 
             $locked->update([
                 'jumlah_cicilan_dibayar' => $newDibayar,
-                'sisa_pinjaman' => $newSisa,
+                'sisa_pinjaman' => $newStatus === 'Lunas' ? 0 : $newSisa,
                 'denda' => 0,
                 'status' => $newStatus,
                 'tanggal_pelunasan' => $newStatus === 'Lunas' ? now()->toDateString() : $locked->tanggal_pelunasan,
                 'bukti_transfer' => $buktiPath ?? $locked->bukti_transfer,
                 'diperbarui_oleh' => auth()->id(),
             ]);
+
+            LedgerService::catatPembayaranPinjaman(
+                $locked,
+                $newStatus === 'Lunas' ? (int) $before['sisa_pinjaman'] - $denda : $nominalCicilan,
+                $denda,
+                $data['tanggal_pembayaran'],
+                $buktiPath,
+                'Cicilan ke-' . $newDibayar . ' pinjaman #' . $locked->id . '.'
+            );
+
+            // Bila masih ada keterlambatan bulan lain, status Menunggak & denda dihitung ulang.
+            $locked->fresh()->sinkronDenda();
 
             AuditService::catat('bayar_cicilan_pinjaman', $locked->fresh(), $before, $locked->fresh()->toArray(), 'Admin mencatat pembayaran cicilan ke-' . $newDibayar . ' pinjaman #' . $locked->id . '.');
         });

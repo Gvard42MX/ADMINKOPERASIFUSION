@@ -288,6 +288,25 @@
             <div class="smx-card smx-metric"><span>Maintenance</span><strong>{{ $maintenanceOn ? 'ON' : 'OFF' }}</strong></div>
         </section>
 
+        @if(!empty($koperasiSummary))
+            <section class="smx-panel">
+                <div class="smx-panel-header">
+                    <h2 class="smx-panel-title">Unit Bisnis: Koperasi</h2>
+                    <a class="smx-muted" href="{{ route('dashboard.index') }}#dashboard-koperasi">Dashboard unit bisnis <i class="fas fa-arrow-right"></i></a>
+                </div>
+                <div class="smx-panel-body">
+                    <div class="smx-grid">
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.anggota.index') }}"><span>Anggota</span><strong>{{ number_format($koperasiSummary['jumlah_anggota'], 0, ',', '.') }}</strong></a>
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.simpanan.index') }}"><span>Total Simpanan</span><strong>Rp {{ number_format($koperasiSummary['total_simpanan'], 0, ',', '.') }}</strong></a>
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.pinjaman.index') }}"><span>Piutang Berjalan ({{ $koperasiSummary['pinjaman_berjalan_jumlah'] }})</span><strong>Rp {{ number_format($koperasiSummary['pinjaman_berjalan_sisa'], 0, ',', '.') }}</strong></a>
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.pelunasan.index') }}"><span>Menunggak ({{ $koperasiSummary['pinjaman_menunggak_jumlah'] }})</span><strong>Rp {{ number_format($koperasiSummary['pinjaman_menunggak_sisa'], 0, ',', '.') }}</strong></a>
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.kas-usaha.index') }}"><span>Saldo Kas Usaha</span><strong>Rp {{ number_format($koperasiSummary['kas_usaha_saldo'], 0, ',', '.') }}</strong></a>
+                        <a class="smx-card smx-metric" href="{{ route('koperasi.pinjaman.index') }}"><span>Menunggu Persetujuan</span><strong>{{ $koperasiSummary['pengajuan_menunggu'] }} pinjaman · {{ $koperasiSummary['verifikasi_menunggu'] }} verifikasi</strong></a>
+                    </div>
+                </div>
+            </section>
+        @endif
+
         <section class="smx-panel">
             <div class="smx-panel-header">
                 <h2 class="smx-panel-title">Aksi Cepat</h2>
@@ -476,7 +495,7 @@
                     <thead><tr><th>User</th><th>Email</th><th>Role</th><th>Password Baru</th><th>Aksi</th></tr></thead>
                     <tbody>
                         @foreach($users ?? [] as $user)
-                            @php($isSystemManagementUser = $user->role === \App\Enums\User\UserRole::SYSTEM_MANAGEMENT->value)
+                            @php $isSystemManagementUser = $user->role === \App\Enums\User\UserRole::SYSTEM_MANAGEMENT->value; @endphp
                             <tr>
                                 <td>{{ $user->name }}</td>
                                 <td>{{ $user->email }}</td>

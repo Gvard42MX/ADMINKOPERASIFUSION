@@ -11,6 +11,8 @@ class PengawasController extends Controller
 {
     public function dashboard()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $totalAnggota = AnggotaKoperasi::count();
         $totalSimpanan = AnggotaKoperasi::sum('total_saldo');
         $pinjamanAktif = Pinjaman::where('status', 'Aktif')->get();
@@ -38,6 +40,8 @@ class PengawasController extends Controller
 
     public function laporanPinjaman()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $pinjaman = Pinjaman::with('anggota')->orderBy('tanggal_pengajuan', 'desc')->get();
         $totalPlafon = (int) $pinjaman->sum('nominal_pinjaman');
         $totalSisa = (int) $pinjaman->whereIn('status', ['Aktif', 'Menunggak'])->sum('sisa_pinjaman');

@@ -92,7 +92,7 @@ Route::middleware('guest')
     ->controller(RegisterController::class)
     ->group(function () {
         Route::get('/register', 'showRegister')->name('register');
-        Route::post('/register', 'register');
+        Route::post('/register', 'register')->middleware('throttle:otp');
         Route::get('/register/verify', 'showRegisterOtp')->name('register.verify');
         Route::post('/register/verify', 'verifyRegisterOtp')->middleware('throttle:otp')->name('register.verify.submit');
         Route::post('/register/resend', 'resendRegisterOtp')->middleware('throttle:otp')->name('register.resend');

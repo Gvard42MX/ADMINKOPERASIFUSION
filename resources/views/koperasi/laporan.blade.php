@@ -249,7 +249,7 @@
 @section('scripts')
     <script>
         // Data sets passed from Controller
-        const realDataList = {!! json_encode($realTransactions) !!};
+        const realDataList = @json($realTransactions);
         const realTotalSaldo = "{{ number_format($realSaldoAkhir, 0, ',', '.') }}";
         const realTotalIn = "{{ number_format($realTotalPemasukan, 0, ',', '.') }}";
         const realTotalOut = "{{ number_format($realTotalPengeluaran, 0, ',', '.') }}";
@@ -414,7 +414,7 @@ let filteredDataset = [];
                 if (item.jenis === 'SIMPANAN') {
                     titleEl.innerText = 'Detail Simpanan';
                     labelEl.innerText = 'Jenis Simpanan';
-                    badgeContainer.innerHTML = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">${item.sub_jenis || 'Simpanan'}</span>`;
+                    badgeContainer.innerHTML = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-600 border border-emerald-200">${kopEsc(item.sub_jenis || 'Simpanan')}</span>`;
                 } else {
                     titleEl.innerText = 'Detail Kas Usaha';
                     labelEl.innerText = 'Kategori';
@@ -552,11 +552,11 @@ let filteredDataset = [];
                     const tr = document.createElement('tr');
                     tr.className = 'hover:bg-[#F8FAFC] transition duration-150 border-b border-[#E2E8F0]';
                     tr.innerHTML = `
-                        <td class="py-3.5 px-5 text-xs font-medium text-[#64748B] whitespace-nowrap">${item.tanggal}</td>
+                        <td class="py-3.5 px-5 text-xs font-medium text-[#64748B] whitespace-nowrap">${kopEsc(item.tanggal)}</td>
                         <td class="py-3.5 px-5">
-                            <span class="inline-flex items-center px-2.5 py-0.5 text-[10px] font-extrabold rounded-full ${badgeClass}">${item.jenis}</span>
+                            <span class="inline-flex items-center px-2.5 py-0.5 text-[10px] font-extrabold rounded-full ${badgeClass}">${kopEsc(item.jenis)}</span>
                         </td>
-                        <td class="py-3.5 px-5 text-xs font-bold text-[#0F172A]">${item.keterangan}</td>
+                        <td class="py-3.5 px-5 text-xs font-bold text-[#0F172A]">${kopEsc(item.keterangan)}</td>
                         <td class="py-3.5 px-5 text-xs text-left whitespace-nowrap ${nominalColorClass}">${formattedNominal}</td>
                         <td class="py-3.5 px-5 text-center">
                             <button onclick="viewTransactionDetailsByIndex(${startIndex + index})" class="w-8 h-8 rounded-xl bg-blue-50 text-[#2563EB] border border-blue-200/80 inline-flex items-center justify-center hover:bg-[#2563EB] hover:text-white transition-all duration-150 cursor-pointer shadow-sm group" title="Lihat Detail">

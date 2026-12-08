@@ -1028,7 +1028,7 @@
                 <div style="display:flex; gap:.6rem; margin-top:1rem; position:relative; z-index:1;">
                     <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:.55rem .9rem;flex:1;backdrop-filter:blur(6px);">
                         <div style="font-size:.65rem;opacity:.7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.15rem;">{{ __('app.dashboard.active_modules') }}</div>
-                        <div style="font-size:1.1rem;font-weight:800;">{{ ($showFinanceWidgets ? 1 : 0) + 4 }}</div>
+                        <div style="font-size:1.1rem;font-weight:800;">{{ ($showFinanceWidgets ? 1 : 0) + (($showKoperasiWidgets ?? false) ? 1 : 0) + 4 }}</div>
                     </div>
                     <div style="background:rgba(255,255,255,0.1);border:1px solid rgba(255,255,255,0.15);border-radius:10px;padding:.55rem .9rem;flex:1;backdrop-filter:blur(6px);">
                         <div style="font-size:.65rem;opacity:.7;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.15rem;">{{ __('app.dashboard.refresh_data') }}</div>
@@ -1200,6 +1200,64 @@
         </div>
     @endforeach
 </div>
+
+@if($showKoperasiWidgets ?? false)
+    @php
+        $kop = $koperasiSummary ?? [];
+        $rp = fn ($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
+        $kopCards = [
+            ['key' => 'jumlah_anggota', 'icon' => 'fa-users', 'label' => 'Anggota Koperasi', 'value' => number_format((int) ($kop['jumlah_anggota'] ?? 0), 0, ',', '.'), 'meta' => 'Total anggota terdaftar', 'route' => 'koperasi.anggota.index', 'link' => 'Kelola anggota'],
+            ['key' => 'total_simpanan', 'icon' => 'fa-piggy-bank', 'label' => 'Total Simpanan', 'value' => $rp($kop['total_simpanan'] ?? 0), 'meta' => 'Pokok ' . $rp($kop['simpanan_pokok'] ?? 0) . ' · Wajib ' . $rp($kop['simpanan_wajib'] ?? 0) . ' · Sukarela ' . $rp($kop['simpanan_sukarela'] ?? 0), 'route' => 'koperasi.simpanan.index', 'link' => 'Lihat simpanan'],
+            ['key' => 'pinjaman_berjalan_sisa', 'icon' => 'fa-hand-holding-usd', 'label' => 'Piutang Pinjaman Berjalan', 'value' => $rp($kop['pinjaman_berjalan_sisa'] ?? 0), 'meta' => number_format((int) ($kop['pinjaman_berjalan_jumlah'] ?? 0)) . ' pinjaman aktif · terbayar ' . $rp($kop['pinjaman_terbayar'] ?? 0), 'route' => 'koperasi.pinjaman.index', 'link' => 'Lihat pinjaman'],
+            ['key' => 'pinjaman_menunggak_sisa', 'icon' => 'fa-exclamation-triangle', 'label' => 'Pinjaman Menunggak', 'value' => $rp($kop['pinjaman_menunggak_sisa'] ?? 0), 'meta' => number_format((int) ($kop['pinjaman_menunggak_jumlah'] ?? 0)) . ' pinjaman · denda ' . $rp($kop['total_denda'] ?? 0), 'route' => 'koperasi.pelunasan.index', 'link' => 'Tindak lanjut'],
+            ['key' => 'kas_usaha_saldo', 'icon' => 'fa-cash-register', 'label' => 'Saldo Kas Usaha', 'value' => $rp($kop['kas_usaha_saldo'] ?? 0), 'meta' => 'Masuk ' . $rp($kop['kas_usaha_masuk'] ?? 0) . ' · Keluar ' . $rp($kop['kas_usaha_keluar'] ?? 0), 'route' => 'koperasi.kas-usaha.index', 'link' => 'Lihat kas usaha'],
+            ['key' => 'pengajuan_menunggu', 'icon' => 'fa-inbox', 'label' => 'Menunggu Persetujuan', 'value' => number_format((int) ($kop['pengajuan_menunggu'] ?? 0)) . ' pinjaman', 'meta' => number_format((int) ($kop['verifikasi_menunggu'] ?? 0)) . ' verifikasi anggota menunggu', 'route' => 'koperasi.verifikasi.index', 'link' => 'Proses sekarang'],
+        ];
+    @endphp
+    <div class="section-label" id="dashboard-koperasi">
+        <i class="fas fa-handshake" style="color:var(--blue-primary);font-size:.7rem;"></i>
+        Unit Bisnis Koperasi
+    </div>
+    <div class="row">
+        @foreach($kopCards as $card)
+            <div class="col-lg-4 col-md-6 col-sm-12 mb-3">
+                <div class="saldo-card h-100">
+                    <div>
+                        <div class="saldo-icon"><i class="fas {{ $card['icon'] }}"></i></div>
+                        <div class="saldo-label">{{ $card['label'] }}</div>
+                        <div class="saldo-value" data-koperasi-value="{{ $card['key'] }}">{{ $card['value'] }}</div>
+                        <div class="saldo-meta">{{ $card['meta'] }}</div>
+                    </div>
+                    <div class="saldo-footer">
+                        @if(\Illuminate\Support\Facades\Route::has($card['route']))
+                            <a href="{{ route($card['route']) }}">{{ $card['link'] }} <i class="fas fa-arrow-right"></i></a>
+                        @endif
+                    </div>
+                </div>
+            </div>
+        @endforeach
+    </div>
+    <div class="row">
+        <div class="col-12 mb-3">
+            <div class="dash-chart-card accent-income dashboard-chart-card" data-href="{{ data_get($koperasiChart, 'url') }}">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-exchange-alt"></i></span>
+                        Arus Dana Koperasi (6 bulan)
+                    </h3>
+                    <span class="open-badge"><i class="fas fa-external-link-alt" style="font-size:.6rem;"></i> Dashboard Koperasi</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-koperasi"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Masuk = setoran simpanan · Keluar = penarikan simpanan + pinjaman disalurkan
+                </div>
+            </div>
+        </div>
+    </div>
+@endif
 
 @if($showFinanceWidgets)
     <div class="section-label"><i class="fas fa-chart-line" style="color:var(--blue-primary);font-size:.7rem;"></i> {{ __('app.dashboard.finance_chart') }}</div>
@@ -1688,6 +1746,69 @@
             });
         }
 
+        const showKoperasiWidgets = @json((bool) ($showKoperasiWidgets ?? false));
+        const koperasiCanvas = document.getElementById('chart-koperasi');
+        let koperasiChart = null;
+
+        if (showKoperasiWidgets && koperasiCanvas) {
+            koperasiChart = new Chart(koperasiCanvas.getContext('2d'), {
+                type: 'line',
+                data: {
+                    labels: @json(data_get($koperasiChart ?? [], 'labels', [])),
+                    datasets: [
+                        {
+                            label: 'Uang Masuk',
+                            data: @json(data_get($koperasiChart ?? [], 'pemasukan', [])),
+                            borderColor: '#16a34a', backgroundColor: 'rgba(22, 163, 74, 0.1)',
+                            fill: false, tension: 0.4, pointRadius: 2.5, borderWidth: 2.5, pointBackgroundColor: '#16a34a'
+                        },
+                        {
+                            label: 'Uang Keluar',
+                            data: @json(data_get($koperasiChart ?? [], 'pengeluaran', [])),
+                            borderColor: '#ef4444', backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                            fill: false, tension: 0.4, pointRadius: 2.5, borderWidth: 2.5, pointBackgroundColor: '#ef4444'
+                        },
+                        {
+                            label: 'Saldo Berjalan',
+                            data: @json(data_get($koperasiChart ?? [], 'saldo', [])),
+                            borderColor: '#2563eb', backgroundColor: 'rgba(37, 99, 235, 0.08)',
+                            fill: true, tension: 0.4, pointRadius: 2.5, borderWidth: 2, pointBackgroundColor: '#2563eb'
+                        }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    responsive: true,
+                    legend: createLegend(true),
+                    scales: createScales({ currency: true })
+                }
+            });
+        }
+
+        function applyKoperasiData(payload) {
+            if (!showKoperasiWidgets || !payload) return;
+            const summary = payload.koperasiSummary || {};
+            const rupiahKeys = ['total_simpanan', 'pinjaman_berjalan_sisa', 'pinjaman_menunggak_sisa', 'kas_usaha_saldo'];
+            document.querySelectorAll('[data-koperasi-value]').forEach((el) => {
+                const key = el.getAttribute('data-koperasi-value');
+                if (!(key in summary)) return;
+                if (rupiahKeys.includes(key)) {
+                    el.textContent = 'Rp ' + numberFormatter.format(summary[key] || 0);
+                } else if (key === 'pengajuan_menunggu') {
+                    el.textContent = numberFormatter.format(summary[key] || 0) + ' pinjaman';
+                } else {
+                    el.textContent = numberFormatter.format(summary[key] || 0);
+                }
+            });
+            if (koperasiChart && payload.koperasiChart) {
+                koperasiChart.data.labels = payload.koperasiChart.labels || [];
+                koperasiChart.data.datasets[0].data = payload.koperasiChart.pemasukan || [];
+                koperasiChart.data.datasets[1].data = payload.koperasiChart.pengeluaran || [];
+                koperasiChart.data.datasets[2].data = payload.koperasiChart.saldo || [];
+                koperasiChart.update();
+            }
+        }
+
         function refreshChartTheme() {
             if (incomeChart) {
                 incomeChart.options.legend = createLegend(false);
@@ -1699,6 +1820,11 @@
                 expenseChart.options.legend = createLegend(true);
                 expenseChart.options.scales = createScales({ currency: true });
                 expenseChart.update();
+            }
+            if (koperasiChart) {
+                koperasiChart.options.legend = createLegend(true);
+                koperasiChart.options.scales = createScales({ currency: true });
+                koperasiChart.update();
             }
         }
 
@@ -1728,6 +1854,7 @@
             if (isSuperAdmin && payload.maintenanceNotificationRecipients) {
                 updateMaintenanceRecipientSummary(payload.maintenanceNotificationRecipients);
             }
+            applyKoperasiData(payload);
         }
 
         async function refreshDashboardData() {

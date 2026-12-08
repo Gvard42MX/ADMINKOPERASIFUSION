@@ -10,6 +10,7 @@ class PengajuanVerifikasi extends Model
 {
     public const JENIS_IDENTITAS = 'Identitas';
     public const JENIS_PEMBAYARAN = 'Pembayaran';
+    public const JENIS_SETORAN = 'Setoran';
 
     public const STATUS_MENUNGGU = 'Menunggu';
     public const STATUS_DISETUJUI = 'Disetujui';
@@ -19,6 +20,8 @@ class PengajuanVerifikasi extends Model
 
     protected $fillable = [
         'user_id',
+        'transaksi_simpanan_id',
+        'pinjaman_id',
         'jenis',
         'file_path',
         'nama_file_asli',
@@ -51,5 +54,17 @@ class PengajuanVerifikasi extends Model
     public function isPending(): bool
     {
         return $this->status === self::STATUS_MENUNGGU;
+    }
+
+    /** Setoran simpanan yang diverifikasi (termasuk yang masih menunggu). */
+    public function transaksiSimpanan(): BelongsTo
+    {
+        return $this->belongsTo(TransaksiSimpanan::class, 'transaksi_simpanan_id')
+            ->withoutGlobalScope(TransaksiSimpanan::SCOPE_BERLAKU);
+    }
+
+    public function pinjaman(): BelongsTo
+    {
+        return $this->belongsTo(Pinjaman::class, 'pinjaman_id');
     }
 }

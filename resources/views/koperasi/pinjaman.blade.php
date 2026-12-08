@@ -51,10 +51,6 @@
                 </div>
                 <span class="text-xs font-bold text-[#64748B]">Total Pinjaman</span>
             </div>
-            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center gap-1">
-                <i data-lucide="trending-up" class="w-3 h-3"></i>
-                <span>+12%</span>
-            </span>
         </div>
         <h3 class="text-2xl font-extrabold text-[#0F172A]" id="metric-total">
             Rp {{ number_format((int) $totalPinjaman, 0, ',', '.') }}
@@ -1030,15 +1026,15 @@ function renderTable() {
         row.innerHTML = `
             <td class="px-6 py-4 text-xs font-medium text-[#64748B]">${displayDate}</td>
             <td class="px-6 py-4">
-                <div class="text-xs font-bold text-[#0F172A]">${name}</div>
-                <div class="text-[11px] font-medium text-[#64748B] mt-0.5">${memberId}</div>
+                <div class="text-xs font-bold text-[#0F172A]">${kopEsc(name)}</div>
+                <div class="text-[11px] font-medium text-[#64748B] mt-0.5">${kopEsc(memberId)}</div>
             </td>
             <td class="px-6 py-4 text-xs font-bold text-[#0F172A]">${formatRupiah(amount)}</td>
             <td class="px-6 py-4 text-xs font-medium text-[#64748B]">${tenor} Bln</td>
             <td class="px-6 py-4 text-xs font-medium text-[#64748B]">${paid}/${tenor}</td>
             <td class="px-6 py-4 text-xs font-bold text-[#0F172A]">${remaining > 0 ? formatRupiah(remaining) : 'Rp 0'}</td>
             <td class="px-6 py-4">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${statusClass}">${status}</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${statusClass}">${kopEsc(status)}</span>
             </td>
             <td class="px-6 py-4">
                 <div class="flex items-center justify-center gap-1.5">

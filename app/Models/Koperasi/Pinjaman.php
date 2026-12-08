@@ -41,6 +41,7 @@ class Pinjaman extends Model
     protected $casts = [
         'tanggal_pengajuan' => 'date',
         'tanggal_pelunasan' => 'date',
+        'tanggal_pencairan' => 'datetime',
     ];
 
     public function anggota(): BelongsTo
@@ -74,7 +75,9 @@ class Pinjaman extends Model
             return 0;
         }
 
-        $jatuhTempo = \Carbon\Carbon::parse($this->tanggal_pengajuan)
+        // Jatuh tempo dihitung dari tanggal pencairan (ACC), bukan tanggal pengajuan, supaya
+        // lamanya proses persetujuan tidak membuat anggota langsung terkena denda.
+        $jatuhTempo = \Carbon\Carbon::parse($this->tanggal_pencairan ?? $this->tanggal_pengajuan)
             ->addMonths($this->jumlah_cicilan_dibayar + 1);
 
         $bulanTelat = (int) floor($jatuhTempo->startOfDay()->diffInMonths(now()->startOfDay(), false));

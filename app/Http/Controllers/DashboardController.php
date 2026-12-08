@@ -7,6 +7,8 @@ use App\Enums\Portal\PortalPermission;
 use App\Enums\User\UserRole;
 use App\Models\FinanceReport;
 use App\Services\AccessControl\PermissionService;
+use App\Services\Koperasi\KoperasiSummaryService;
+use App\Services\Koperasi\PinjamanDendaService;
 use App\Services\Asset\AssetService;
 use App\Services\Finance\FinancialStatementService;
 use App\Services\Report\MaintenanceNotificationService;
@@ -60,6 +62,21 @@ class DashboardController extends Controller
 
         $assetStatisticsByUnit = $this->assetService->getAssetStatisticByUnit();
 
+        // Unit bisnis Koperasi: tampil untuk role yang boleh melihat dashboard koperasi
+        // (superadmin, Pembina, Admin Koperasi), datanya dihitung langsung dari database.
+        $showKoperasiWidgets = $currentUser !== null
+            && $permissionService->checkAccess($currentUser, PortalPermission::KOPERASI_DASHBOARD_READ->value)
+            && KoperasiSummaryService::tersedia();
+        $koperasiSummary = null;
+        $koperasiChart = null;
+
+        if ($showKoperasiWidgets) {
+            PinjamanDendaService::sinkronHarianJikaPerlu();
+            $koperasiSummary = KoperasiSummaryService::ringkasan();
+            $koperasiChart = KoperasiSummaryService::arusDana(KoperasiSummaryService::periodeBulanan(6))
+                + ['url' => route('koperasi.dashboard')];
+        }
+
         if ($showFinanceWidgets) {
             $financeSeries = $this->buildFinanceSeries();
             $dashboardSummary = $this->financialStatementService->getDashboardSummary(
@@ -103,6 +120,9 @@ class DashboardController extends Controller
                 'url' => route('finance.depreciation.index'),
             ] : null,
             'assetStatisticsByUnit' => $assetStatisticsByUnit,
+            'showKoperasiWidgets' => $showKoperasiWidgets,
+            'koperasiSummary' => $koperasiSummary,
+            'koperasiChart' => $koperasiChart,
         ];
     }
 
@@ -174,58 +194,5 @@ class DashboardController extends Controller
                 return round((float) data_get($report->summary, 'total_depreciation', 0), 2);
             })->all(),
         ];
-    }
-
-    /**
-     * @return array{labels:array<int,string>,whatsapp:array<int,int>,email:array<int,int>}
-     */
-    private function buildBlastSeries(int $days = 7): array
-    {
-        $start = now(self::WIB_TIMEZONE)->startOfDay()->subDays($days - 1);
-        $end = now(self::WIB_TIMEZONE)->endOfDay();
-        $dateKeys = [];
-        $labels = [];
-
-        $cursor = $start->copy();
-        while ($cursor->lte($end)) {
-            $dateKeys[] = $cursor->format('Y-m-d');
-            $labels[] = $cursor->format('d/m');
-            $cursor->addDay();
-        }
-
-        return [
-            'labels' => $labels,
-            'whatsapp' => $this->buildBlastChannelCounts('WHATSAPP', $start, $end, $dateKeys),
-            'email' => $this->buildBlastChannelCounts('EMAIL', $start, $end, $dateKeys),
-        ];
-    }
-
-    /**
-     * @param array<int,string> $dateKeys
-     * @return array<int,int>
-     */
-    private function buildBlastChannelCounts(
-        string $channel,
-        Carbon $start,
-        Carbon $end,
-        array $dateKeys
-    ): array {
-        $grouped = BlastLog::query()
-            ->select(['blast_logs.created_at'])
-            ->join('blast_messages', 'blast_messages.id', '=', 'blast_logs.blast_message_id')
-            ->where('blast_messages.channel', strtoupper($channel))
-            ->whereBetween('blast_logs.created_at', [$start->toDateTimeString(), $end->toDateTimeString()])
-            ->orderBy('blast_logs.created_at')
-            ->get()
-            ->groupBy(static function (BlastLog $log): string {
-                return $log->created_at
-                    ? $log->created_at->copy()->timezone(self::WIB_TIMEZONE)->format('Y-m-d')
-                    : '';
-            })
-            ->map(static fn ($items): int => $items->count());
-
-        return collect($dateKeys)
-            ->map(static fn (string $key): int => (int) ($grouped[$key] ?? 0))
-            ->all();
     }
 }
