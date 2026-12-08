@@ -36,6 +36,8 @@ class MenuConfigurationTest extends TestCase
 
     public function test_hide_on_routes_value_is_valid_shape(): void
     {
+        $this->assertIsArray(config('menu'));
+
         foreach (config('menu') as $menu) {
             if (!array_key_exists('hide_on_routes', $menu)) {
                 continue;

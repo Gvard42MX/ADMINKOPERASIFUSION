@@ -660,11 +660,11 @@
                 }
 
                 tr.innerHTML = `
-                    <td class="py-4 px-4 text-xs text-[#64748B] w-[15%]">${tx.date}</td>
+                    <td class="py-4 px-4 text-xs text-[#64748B] w-[15%]">${kopEsc(tx.date)}</td>
                     <td class="py-4 px-4 text-xs font-semibold text-[#2563EB] w-[15%]">
-                        <span class="bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-md text-xs">${tx.memberId}</span>
+                        <span class="bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-md text-xs">${kopEsc(tx.memberId)}</span>
                     </td>
-                    <td class="py-4 px-4 text-xs font-bold text-[#0F172A] w-[25%]"><a href="{{ route('koperasi.anggota.index') }}/${tx.memberDbId}" class="hover:text-[#2563EB] hover:underline transition-colors">${tx.name}</a></td>
+                    <td class="py-4 px-4 text-xs font-bold text-[#0F172A] w-[25%]"><a href="{{ route('koperasi.anggota.index') }}/${tx.memberDbId}" class="hover:text-[#2563EB] hover:underline transition-colors">${kopEsc(tx.name)}</a></td>
                     <td class="py-4 px-4 text-xs w-[15%]">${typeBadge}</td>
                     <td class="py-4 px-4 text-xs font-extrabold text-[#0F172A] w-[10%]">Rp ${tx.amount.toLocaleString('id-ID')}</td>
                     <td class="py-4 px-4 text-xs w-[10%]">${statusBadge}</td>

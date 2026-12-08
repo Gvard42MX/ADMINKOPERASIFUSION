@@ -66,7 +66,7 @@ class LaporanController extends Controller
         $stream = fopen('php://temp', 'r+');
         fputcsv($stream, ['Tanggal', 'Jenis', 'Arah', 'ID Anggota', 'Anggota', 'Nomor Bukti', 'Keterangan', 'Nominal']);
         foreach ($table as $line) {
-            fputcsv($stream, $line);
+            fputcsv($stream, array_map([\App\Exports\Koperasi\LaporanExport::class, 'safeCell'], $line));
         }
         rewind($stream);
         $contents = "\xEF\xBB\xBF" . stream_get_contents($stream);

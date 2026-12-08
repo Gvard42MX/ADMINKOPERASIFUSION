@@ -128,6 +128,10 @@ class WablasWhatsappProviderTest extends TestCase
 
     public function test_device_info_uses_raw_token_without_secret(): void
     {
+        if (!class_exists(\Silvanix\Wablas\Device::class)) {
+            $this->markTestSkipped('Paket plugin-wablas (Silvanix\Wablas) tidak terpasang di proyek ini.');
+        }
+
         config([
             'services.wablas.token' => 'wablas-token',
             'services.wablas.secret_key' => 'wablas-secret',
@@ -156,6 +160,10 @@ class WablasWhatsappProviderTest extends TestCase
 
     public function test_phone_check_uses_raw_token_and_wablas_host(): void
     {
+        if (!class_exists(\Silvanix\Wablas\Check::class)) {
+            $this->markTestSkipped('Paket plugin-wablas (Silvanix\Wablas) tidak terpasang di proyek ini.');
+        }
+
         config([
             'services.wablas.token' => 'wablas-token',
             'services.wablas.secret_key' => 'wablas-secret',

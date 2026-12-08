@@ -45,6 +45,12 @@
         };
     }
 </script>
+<script>
+    // Escape teks dari database sebelum disisipkan ke template innerHTML (mencegah XSS tersimpan).
+    window.kopEsc = function (value) {
+        return String(value ?? '').replace(/[&<>"'`]/g, (ch) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;', '`': '&#96;'}[ch]));
+    };
+</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://unpkg.com/lucide@latest"></script>
 <script>

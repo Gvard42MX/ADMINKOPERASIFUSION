@@ -7,6 +7,8 @@ use App\Enums\Portal\PortalPermission;
 use App\Enums\User\UserRole;
 use App\Models\FinanceReport;
 use App\Services\AccessControl\PermissionService;
+use App\Services\Koperasi\KoperasiSummaryService;
+use App\Services\Koperasi\PinjamanDendaService;
 use App\Services\Asset\AssetService;
 use App\Services\Finance\FinancialStatementService;
 use App\Services\Report\MaintenanceNotificationService;
@@ -60,6 +62,21 @@ class DashboardController extends Controller
 
         $assetStatisticsByUnit = $this->assetService->getAssetStatisticByUnit();
 
+        // Unit bisnis Koperasi: tampil untuk role yang boleh melihat dashboard koperasi
+        // (superadmin, Pembina, Admin Koperasi), datanya dihitung langsung dari database.
+        $showKoperasiWidgets = $currentUser !== null
+            && $permissionService->checkAccess($currentUser, PortalPermission::KOPERASI_DASHBOARD_READ->value)
+            && KoperasiSummaryService::tersedia();
+        $koperasiSummary = null;
+        $koperasiChart = null;
+
+        if ($showKoperasiWidgets) {
+            PinjamanDendaService::sinkronHarianJikaPerlu();
+            $koperasiSummary = KoperasiSummaryService::ringkasan();
+            $koperasiChart = KoperasiSummaryService::arusDana(KoperasiSummaryService::periodeBulanan(6))
+                + ['url' => route('koperasi.dashboard')];
+        }
+
         if ($showFinanceWidgets) {
             $financeSeries = $this->buildFinanceSeries();
             $dashboardSummary = $this->financialStatementService->getDashboardSummary(
@@ -103,6 +120,9 @@ class DashboardController extends Controller
                 'url' => route('finance.depreciation.index'),
             ] : null,
             'assetStatisticsByUnit' => $assetStatisticsByUnit,
+            'showKoperasiWidgets' => $showKoperasiWidgets,
+            'koperasiSummary' => $koperasiSummary,
+            'koperasiChart' => $koperasiChart,
         ];
     }
 

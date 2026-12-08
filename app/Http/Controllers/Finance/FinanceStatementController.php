@@ -52,7 +52,7 @@ class FinanceStatementController extends Controller
 
     public function auditComparison(FinanceStatementFilterRequest $request)
     {
-        $dto = $request->toDTO();
+        $dto = StatementFilterDTO::fromArray($request->validated());
         $categoryId = $dto->categoryId;
         
         $batches = FinanceStatementBatch::query()
@@ -86,16 +86,14 @@ class FinanceStatementController extends Controller
             }
         }
 
-        $financeCategoryOptions = app(\App\Services\Finance\FinanceCategoryScopeService::class)->getAccessibleCategories();
-
+        // financeCategoryOptions disediakan oleh View composer 'finance.*' di AppServiceProvider.
         return view('finance.audit-comparison', compact(
             'preAuditBatch',
             'auditedBatch',
             'preAuditData',
             'auditedData',
             'statementType',
-            'dto',
-            'financeCategoryOptions'
+            'dto'
         ));
     }
 

@@ -16,68 +16,65 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 class LaporanController extends Controller
 {
+    /** Status pinjaman yang dananya sudah benar-benar dicairkan. */
+    private const STATUS_DICAIRKAN = ['Aktif', 'Menunggak', 'Lunas'];
+
     public function index()
     {
-        $totalPokok = (int) AnggotaKoperasi::sum('simpanan_pokok');
-        $totalWajib = (int) AnggotaKoperasi::sum('simpanan_wajib');
-        $totalSukarela = (int) AnggotaKoperasi::sum('simpanan_sukarela');
-        $kasUsahaPenerimaan = (int) TransaksiKasUsaha::whereIn('jenis_transaksi', ['PENERIMAAN', 'MODAL'])->sum('nominal');
-        $kasUsahaPengeluaran = (int) TransaksiKasUsaha::where('jenis_transaksi', 'PENGELUARAN')->sum('nominal');
+        $loanRow = fn (Pinjaman $loan) => [
+            'loan_id' => 'PJ-' . str_pad((string) $loan->id, 5, '0', STR_PAD_LEFT),
+            'member_id' => $loan->anggota->id_anggota ?? 'AGT-' . str_pad((string) $loan->anggota_id, 3, '0', STR_PAD_LEFT),
+            'member_name' => $loan->anggota->nama ?? 'N/A',
+            'tenor' => $loan->tenor,
+            'paid' => $loan->jumlah_cicilan_dibayar,
+            'remaining' => $loan->sisa_pinjaman,
+            'status' => $loan->status,
+            'statusPersetujuan' => $loan->status_persetujuan,
+        ];
 
-        $realTotalPemasukan = $totalPokok + $totalWajib + $totalSukarela + $kasUsahaPenerimaan;
-        $realTotalPengeluaran = (int) Pinjaman::sum('nominal_pinjaman') + $kasUsahaPengeluaran;
-        $realOutstandingPinjaman = (int) Pinjaman::whereIn('status', ['Aktif', 'Menunggak'])->sum('sisa_pinjaman');
-        $realSaldoAkhir = max(0, $realTotalPemasukan - ($realOutstandingPinjaman + $kasUsahaPengeluaran));
+        $simpananTransactions = TransaksiSimpanan::with('anggota')->orderBy('tanggal_transaksi', 'desc')->get()->map(function ($tx) {
+            $keluar = ($tx->arah ?? 'MASUK') === 'KELUAR';
 
-        $simpananTransactions = TransaksiSimpanan::with('anggota')->orderBy('tanggal_transaksi', 'desc')->get()->map(fn ($tx) => [
-            'tanggal' => $tx->tanggal_transaksi->format('d M Y, H:i'),
-            'raw_date' => $tx->tanggal_transaksi->toDateString(),
-            'jenis' => 'SIMPANAN',
-            'keterangan' => 'Simpanan ' . $tx->jenis_simpanan . ' - ' . ($tx->anggota->nama ?? 'N/A'),
-            'nominal' => (int) $tx->nominal,
-            'is_positive' => true,
-            'tx_id' => 'TX-' . str_pad((string) $tx->id, 5, '0', STR_PAD_LEFT),
-            'member_id' => $tx->anggota->id_anggota ?? 'AGT-' . str_pad((string) $tx->anggota_id, 3, '0', STR_PAD_LEFT),
-            'member_name' => $tx->anggota->nama ?? 'N/A',
-            'sub_jenis' => 'Simpanan ' . $tx->jenis_simpanan,
-        ]);
+            return [
+                'tanggal' => $tx->tanggal_transaksi->format('d M Y, H:i'),
+                'raw_date' => $tx->tanggal_transaksi->toDateString(),
+                'jenis' => 'SIMPANAN',
+                'keterangan' => ($keluar ? 'Penarikan Simpanan ' : 'Simpanan ') . $tx->jenis_simpanan . ' - ' . ($tx->anggota->nama ?? 'N/A'),
+                'nominal' => (int) $tx->nominal,
+                'is_positive' => !$keluar,
+                'tx_id' => 'TX-' . str_pad((string) $tx->id, 5, '0', STR_PAD_LEFT),
+                'member_id' => $tx->anggota->id_anggota ?? 'AGT-' . str_pad((string) $tx->anggota_id, 3, '0', STR_PAD_LEFT),
+                'member_name' => $tx->anggota->nama ?? 'N/A',
+                'sub_jenis' => ($keluar ? 'Penarikan ' : 'Simpanan ') . $tx->jenis_simpanan,
+            ];
+        });
 
-        $pinjamanTransactions = Pinjaman::with('anggota')->orderBy('tanggal_pengajuan', 'desc')->get()->flatMap(function ($loan) {
-            $txs = [[
-                'tanggal' => $loan->tanggal_pengajuan->format('d M Y, H:i'),
-                'raw_date' => $loan->tanggal_pengajuan->toDateString(),
+        $loans = Pinjaman::with(['anggota', 'pembayaranCicilan'])
+            ->whereIn('status', self::STATUS_DICAIRKAN)
+            ->orderBy('tanggal_pengajuan', 'desc')
+            ->get();
+
+        $pinjamanTransactions = $loans->flatMap(function (Pinjaman $loan) use ($loanRow) {
+            $tanggalCair = $loan->tanggal_pencairan ?? $loan->tanggal_pengajuan;
+            $txs = [array_merge($loanRow($loan), [
+                'tanggal' => $tanggalCair->format('d M Y, H:i'),
+                'raw_date' => $tanggalCair->toDateString(),
                 'jenis' => 'PINJAMAN',
                 'keterangan' => 'Pencairan Pinjaman - ' . ($loan->anggota->nama ?? 'N/A'),
                 'nominal' => (int) $loan->nominal_pinjaman,
                 'is_positive' => false,
-                'loan_id' => 'PJ-' . str_pad((string) $loan->id, 5, '0', STR_PAD_LEFT),
-                'member_id' => $loan->anggota->id_anggota ?? 'AGT-' . str_pad((string) $loan->anggota_id, 3, '0', STR_PAD_LEFT),
-                'member_name' => $loan->anggota->nama ?? 'N/A',
-                'tenor' => $loan->tenor,
-                'paid' => $loan->jumlah_cicilan_dibayar,
-                'remaining' => $loan->sisa_pinjaman,
-                'status' => $loan->status,
-                'statusPersetujuan' => $loan->status_persetujuan,
-            ]];
+            ])];
 
-            for ($i = 1; $i <= $loan->jumlah_cicilan_dibayar; $i++) {
-                $installmentDate = $loan->tanggal_pengajuan->copy()->addMonths($i);
-                $installmentAmount = $loan->tenor > 0 ? round($loan->nominal_pinjaman / $loan->tenor) : 0;
-                $txs[] = [
-                    'tanggal' => $installmentDate->format('d M Y, H:i'),
-                    'raw_date' => $installmentDate->toDateString(),
+            foreach ($loan->pembayaranCicilan as $bayar) {
+                $txs[] = array_merge($loanRow($loan), [
+                    'tanggal' => $bayar->tanggal_pembayaran->format('d M Y, H:i'),
+                    'raw_date' => $bayar->tanggal_pembayaran->toDateString(),
                     'jenis' => 'PINJAMAN',
-                    'keterangan' => 'Angsuran Pinjaman - ' . ($loan->anggota->nama ?? 'N/A'),
-                    'nominal' => (int) $installmentAmount,
+                    'keterangan' => 'Angsuran Pinjaman - ' . ($loan->anggota->nama ?? 'N/A')
+                        . ((int) $bayar->denda > 0 ? ' (termasuk denda)' : ''),
+                    'nominal' => (int) $bayar->nominal_pokok + (int) $bayar->denda,
                     'is_positive' => true,
-                    'loan_id' => 'PJ-' . str_pad((string) $loan->id, 5, '0', STR_PAD_LEFT),
-                    'member_id' => $loan->anggota->id_anggota ?? 'AGT-' . str_pad((string) $loan->anggota_id, 3, '0', STR_PAD_LEFT),
-                    'member_name' => $loan->anggota->nama ?? 'N/A',
-                    'tenor' => $loan->tenor,
-                    'paid' => $loan->jumlah_cicilan_dibayar,
-                    'remaining' => $loan->sisa_pinjaman,
-                    'status' => $loan->status,
-                ];
+                ]);
             }
 
             return $txs;
@@ -97,23 +94,23 @@ class LaporanController extends Controller
         ]);
 
         $realTransactions = $simpananTransactions->concat($pinjamanTransactions)->concat($kasUsahaTransactions)
-            ->sortByDesc(fn ($tx) => $tx['raw_date'])->values()->all();
+            ->sortByDesc(fn ($tx) => $tx['raw_date'])->values();
 
-        $currentMonthStart = now()->startOfMonth();
-        $currentMonthEnd = now()->endOfMonth();
+        // Total dihitung dari daftar transaksi yang sama dengan yang ditampilkan,
+        // sehingga kartu ringkasan selalu cocok dengan tabel dan export.
+        $realTotalPemasukan = (int) $realTransactions->where('is_positive', true)->sum('nominal');
+        $realTotalPengeluaran = (int) $realTransactions->where('is_positive', false)->sum('nominal');
+        $realSaldoAkhir = $realTotalPemasukan - $realTotalPengeluaran;
 
-        $realPeriodSimpanan = (int) TransaksiSimpanan::whereBetween('tanggal_transaksi', [$currentMonthStart, $currentMonthEnd])->sum('nominal');
-        $realPeriodKasIn = (int) TransaksiKasUsaha::whereIn('jenis_transaksi', ['PENERIMAAN', 'MODAL'])->whereBetween('tanggal', [$currentMonthStart, $currentMonthEnd])->sum('nominal');
-        $realPeriodPemasukan = $realPeriodSimpanan + $realPeriodKasIn;
+        $awalBulan = now()->startOfMonth()->toDateString();
+        $akhirBulan = now()->endOfMonth()->toDateString();
+        $periode = $realTransactions->filter(fn ($tx) => $tx['raw_date'] >= $awalBulan && $tx['raw_date'] <= $akhirBulan);
 
-        $realPeriodPinjaman = (int) Pinjaman::whereBetween('tanggal_pengajuan', [$currentMonthStart, $currentMonthEnd])->sum('nominal_pinjaman');
-        $realPeriodKasOut = (int) TransaksiKasUsaha::where('jenis_transaksi', 'PENGELUARAN')->whereBetween('tanggal', [$currentMonthStart, $currentMonthEnd])->sum('nominal');
-        $realPeriodPengeluaran = $realPeriodPinjaman + $realPeriodKasOut;
+        $realPeriodPemasukan = (int) $periode->where('is_positive', true)->sum('nominal');
+        $realPeriodPengeluaran = (int) $periode->where('is_positive', false)->sum('nominal');
         $realPeriodSaldo = $realPeriodPemasukan - $realPeriodPengeluaran;
-
-        $realPeriodTransaksiCount = TransaksiSimpanan::whereBetween('tanggal_transaksi', [$currentMonthStart, $currentMonthEnd])->count()
-            + Pinjaman::whereBetween('tanggal_pengajuan', [$currentMonthStart, $currentMonthEnd])->count()
-            + TransaksiKasUsaha::whereBetween('tanggal', [$currentMonthStart, $currentMonthEnd])->count();
+        $realPeriodTransaksiCount = $periode->count();
+        $realTransactions = $realTransactions->all();
 
         return view('koperasi.laporan', compact(
             'realSaldoAkhir',
@@ -133,24 +130,37 @@ class LaporanController extends Controller
 
         $rows = [];
         foreach (TransaksiSimpanan::with('anggota')->orderBy('tanggal_transaksi')->get() as $tx) {
+            $keluar = ($tx->arah ?? 'MASUK') === 'KELUAR';
             $rows[] = [
                 $tx->tanggal_transaksi->format('Y-m-d'),
-                'SIMPANAN',
+                $keluar ? 'PENARIKAN SIMPANAN' : 'SIMPANAN',
                 $tx->anggota->id_anggota ?? ('AGT-' . str_pad((string) $tx->anggota_id, 3, '0', STR_PAD_LEFT)),
                 $tx->anggota->nama ?? '-',
-                $tx->keterangan,
-                ($tx->status === 'Lunas' ? 1 : -1) * (int) $tx->nominal,
+                $tx->keterangan ?: ('Simpanan ' . $tx->jenis_simpanan),
+                ($keluar ? -1 : 1) * (int) $tx->nominal,
             ];
         }
-        foreach (Pinjaman::with('anggota')->orderBy('tanggal_pengajuan')->get() as $loan) {
+        foreach (Pinjaman::with(['anggota', 'pembayaranCicilan'])->whereIn('status', self::STATUS_DICAIRKAN)->orderBy('tanggal_pengajuan')->get() as $loan) {
+            $idAnggota = $loan->anggota->id_anggota ?? ('AGT-' . str_pad((string) $loan->anggota_id, 3, '0', STR_PAD_LEFT));
+            $nama = $loan->anggota->nama ?? '-';
             $rows[] = [
-                $loan->tanggal_pengajuan->format('Y-m-d'),
-                'PINJAMAN',
-                $loan->anggota->id_anggota ?? ('AGT-' . str_pad((string) $loan->anggota_id, 3, '0', STR_PAD_LEFT)),
-                $loan->anggota->nama ?? '-',
+                ($loan->tanggal_pencairan ?? $loan->tanggal_pengajuan)->format('Y-m-d'),
+                'PENCAIRAN PINJAMAN',
+                $idAnggota,
+                $nama,
                 'Pencairan pinjaman #' . $loan->id . ' (' . $loan->status . ')',
                 -(int) $loan->nominal_pinjaman,
             ];
+            foreach ($loan->pembayaranCicilan as $bayar) {
+                $rows[] = [
+                    $bayar->tanggal_pembayaran->format('Y-m-d'),
+                    'ANGSURAN PINJAMAN',
+                    $idAnggota,
+                    $nama,
+                    'Angsuran pinjaman #' . $loan->id . ((int) $bayar->denda > 0 ? ' (denda Rp' . number_format((int) $bayar->denda, 0, ',', '.') . ')' : ''),
+                    (int) $bayar->nominal_pokok + (int) $bayar->denda,
+                ];
+            }
         }
         foreach (TransaksiKasUsaha::orderBy('tanggal')->get() as $tx) {
             $rows[] = [
@@ -162,12 +172,18 @@ class LaporanController extends Controller
                 ($tx->jenis_transaksi === 'PENGELUARAN' ? -1 : 1) * (int) $tx->nominal,
             ];
         }
+        usort($rows, fn ($a, $b) => strcmp($a[0], $b[0]));
 
         $name = 'laporan-keuangan-' . now()->format('Ymd');
         if ($format === 'pdf') {
             $pdfRows = array_map(fn ($r) => [$r[0], $r[1], $r[2], $r[3], $r[4], number_format($r[5], 0, ',', '.')], $rows);
+            $saldo = array_sum(array_column($rows, 5));
             return response(
-                SimplePdf::table('Laporan Keuangan', ['Tanggal', 'Jenis', 'ID Anggota', 'Nama', 'Keterangan', 'Nominal'], $pdfRows, ['Total Transaksi: ' . count($rows), 'Dicetak: ' . now()->format('d-m-Y H:i')]),
+                SimplePdf::table('Laporan Keuangan', ['Tanggal', 'Jenis', 'ID Anggota', 'Nama', 'Keterangan', 'Nominal'], $pdfRows, [
+                    'Total Transaksi: ' . count($rows),
+                    'Saldo Bersih: Rp ' . number_format($saldo, 0, ',', '.'),
+                    'Dicetak: ' . now()->format('d-m-Y H:i'),
+                ]),
                 200,
                 ['Content-Type' => 'application/pdf', 'Content-Disposition' => "attachment; filename=\"$name.pdf\""]
             );
@@ -212,6 +228,11 @@ class LaporanController extends Controller
                 $nominal = (int) preg_replace('/[^0-9]/', '', (string) ($row['D'] ?? ''));
 
                 if (!$tanggal || !in_array($jenis, ['PENERIMAAN', 'PENGELUARAN', 'MODAL'], true) || $nominal <= 0) {
+                    continue;
+                }
+                try {
+                    $tanggal = \Illuminate\Support\Carbon::parse($tanggal)->toDateString();
+                } catch (\Throwable) {
                     continue;
                 }
 

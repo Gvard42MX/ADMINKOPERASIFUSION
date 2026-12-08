@@ -254,7 +254,9 @@ class RegisterController extends Controller
             return redirect()->route('register')->with('error', 'Sesi registrasi sudah berakhir. Silakan registrasi kembali.');
         }
 
-        if (session('register_otp_sent_at') && now()->diffInSeconds(session('register_otp_sent_at')) < 60) {
+        // Carbon 3: diffInSeconds() bertanda (signed), jadi hitung dari waktu kirim ke sekarang.
+        $lastSentAt = session('register_otp_sent_at');
+        if ($lastSentAt && \Illuminate\Support\Carbon::parse($lastSentAt)->addSeconds(60)->isFuture()) {
             return back()->with('error', 'Kode OTP baru saja dikirim. Tunggu 60 detik sebelum meminta ulang.');
         }
 

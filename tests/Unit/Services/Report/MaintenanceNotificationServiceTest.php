@@ -79,7 +79,7 @@ class MaintenanceNotificationServiceTest extends TestCase
         $service = new MaintenanceNotificationService($emailBlastService);
 
         try {
-            $this->assertTrue($service->sendForLog($log));
+            $this->assertSame(['Ridodwikurniawan@gmail.com'], $service->sendForLog($log));
         } finally {
             if (is_file($absolutePath)) {
                 unlink($absolutePath);
@@ -122,7 +122,7 @@ class MaintenanceNotificationServiceTest extends TestCase
         $service = new MaintenanceNotificationService($emailBlastService);
 
         $this->expectException(RuntimeException::class);
-        $this->expectExceptionMessage('Email notifikasi maintenance gagal dikirim.');
+        $this->expectExceptionMessage('Email notifikasi maintenance gagal dikirim ke');
 
         $service->sendForLog($log, true);
     }

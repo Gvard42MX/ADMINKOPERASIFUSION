@@ -123,6 +123,38 @@ class KoperasiIntegrationTest extends TestCase
         $this->assertDatabaseMissing('users', ['email' => 'siti.gagal@example.test']);
     }
 
+    public function test_resend_register_otp_respects_60_second_cooldown(): void
+    {
+        Mail::fake();
+
+        User::create([
+            'name' => 'Andi Pending',
+            'nama_lengkap' => 'Andi Pending',
+            'nik' => '3201012345678111',
+            'email' => 'andi.pending@example.test',
+            'alamat' => 'Jl. Melati No. 1 Jakarta',
+            'no_hp' => '081211112222',
+            'password' => Hash::make('SecretPass123'),
+            'email_verified_at' => null,
+            'role' => UserRole::ANGGOTA_KOPERASI->value,
+        ]);
+
+        // Baru dikirim 10 detik lalu -> harus ditolak.
+        $this->withSession([
+            'register_email' => 'andi.pending@example.test',
+            'register_otp_sent_at' => now()->subSeconds(10),
+        ])->post('/register/resend')->assertSessionHas('error');
+        Mail::assertNothingSent();
+
+        // Sudah lewat 2 menit -> OTP baru harus terkirim.
+        $this->withSession([
+            'register_email' => 'andi.pending@example.test',
+            'register_otp_sent_at' => now()->subSeconds(120),
+        ])->post('/register/resend')->assertSessionHas('success');
+        Mail::assertSent(OtpMail::class, 1);
+        $this->assertSame(1, OtpVerification::where('email', 'andi.pending@example.test')->count());
+    }
+
     public function test_superadmin_can_access_aset_ac_and_koperasi_without_conflict(): void
     {
         foreach ([UserRole::IT_SUPPORT, UserRole::SYSTEM_MANAGEMENT] as $superRole) {

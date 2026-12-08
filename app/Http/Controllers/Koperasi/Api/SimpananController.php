@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Koperasi\Api;
 use App\Enums\User\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Koperasi\AnggotaKoperasi;
+use App\Models\Koperasi\PengajuanVerifikasi;
 use App\Models\Koperasi\TransaksiSimpanan;
 use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\LedgerService;
@@ -128,23 +129,82 @@ class SimpananController extends Controller
 
         $data = $request->validate([
             'jenis_simpanan' => ['required', 'in:Pokok,Wajib,Sukarela'],
-            'nominal' => ['required', 'integer', 'min:1000'],
-            'tanggal_transaksi' => ['required', 'date'],
+            'nominal' => ['required', 'integer', 'min:1000', 'max:1000000000'],
+            'tanggal_transaksi' => ['required', 'date', 'before_or_equal:today'],
             'keterangan' => ['nullable', 'string', 'max:1000'],
+            'bukti_transfer' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:5120'],
         ], [
             'jenis_simpanan.required' => 'Jenis simpanan wajib dipilih.',
             'jenis_simpanan.in' => 'Jenis simpanan tidak valid.',
             'nominal.required' => 'Nominal simpanan wajib diisi.',
             'nominal.integer' => 'Nominal simpanan harus berupa angka.',
             'nominal.min' => 'Minimal simpanan adalah Rp1.000.',
+            'nominal.max' => 'Nominal simpanan terlalu besar.',
             'tanggal_transaksi.required' => 'Tanggal transaksi wajib diisi.',
             'tanggal_transaksi.date' => 'Tanggal transaksi tidak valid.',
+            'tanggal_transaksi.before_or_equal' => 'Tanggal transaksi tidak boleh di masa depan.',
+            'bukti_transfer.required' => 'Bukti transfer setoran wajib diunggah.',
+            'bukti_transfer.mimes' => 'Bukti transfer harus berupa JPG, PNG, WEBP, atau PDF.',
+            'bukti_transfer.max' => 'Ukuran bukti transfer maksimal 5 MB.',
         ]);
 
-        $data['anggota_id'] = $anggota->id;
-        $this->simpan($data, 'MASUK');
+        // Setoran anggota tidak langsung menambah saldo: dicatat "Menunggu" dan baru berlaku
+        // setelah admin memverifikasi bukti transfernya (menu Verifikasi Anggota).
+        $file = $request->file('bukti_transfer');
+        $path = $file->store('bukti-setoran', 'local');
+        $namaAsli = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $file->getClientOriginalName());
 
-        return redirect()->route('koperasi.member.simpanan')->with('success', 'Setoran simpanan berhasil dicatat.');
+        $tx = DB::transaction(function () use ($data, $anggota, $path, $namaAsli) {
+            $tx = TransaksiSimpanan::create([
+                'anggota_id' => $anggota->id,
+                'jenis_simpanan' => $data['jenis_simpanan'],
+                'arah' => 'MASUK',
+                'nominal' => $data['nominal'],
+                'status' => TransaksiSimpanan::STATUS_MENUNGGU,
+                'tanggal_transaksi' => $data['tanggal_transaksi'],
+                'keterangan' => $data['keterangan'] ?? null,
+            ]);
+
+            PengajuanVerifikasi::create([
+                'user_id' => auth()->id(),
+                'transaksi_simpanan_id' => $tx->id,
+                'jenis' => PengajuanVerifikasi::JENIS_SETORAN,
+                'file_path' => $path,
+                'nama_file_asli' => $namaAsli,
+                'keterangan' => 'Setoran simpanan ' . $data['jenis_simpanan'] . ' Rp' . number_format((int) $data['nominal'], 0, ',', '.')
+                    . ' tanggal ' . $data['tanggal_transaksi'] . '.',
+                'status' => PengajuanVerifikasi::STATUS_MENUNGGU,
+            ]);
+
+            return $tx;
+        });
+
+        AuditService::catat('ajukan_setoran_simpanan', $tx, null, $tx->toArray(), 'Anggota mengajukan setoran simpanan #' . $tx->id . ' (menunggu verifikasi).');
+
+        return redirect()->route('koperasi.member.simpanan')
+            ->with('success', 'Setoran berhasil dikirim dan menunggu verifikasi admin. Saldo akan bertambah setelah disetujui.');
+    }
+
+    /**
+     * Dipanggil saat admin menyetujui setoran anggota: saldo bertambah, transaksi berlaku, jurnal dicatat.
+     */
+    public static function setujuiSetoran(TransaksiSimpanan $tx): void
+    {
+        DB::transaction(function () use ($tx) {
+            $locked = TransaksiSimpanan::termasukMenunggu()->lockForUpdate()->findOrFail($tx->id);
+            if (!$locked->isMenunggu()) {
+                return;
+            }
+
+            $member = AnggotaKoperasi::lockForUpdate()->findOrFail($locked->anggota_id);
+            $field = 'simpanan_' . strtolower($locked->jenis_simpanan);
+            $member->$field = (int) $member->$field + (int) $locked->nominal;
+            $member->total_saldo = (int) $member->simpanan_pokok + (int) $member->simpanan_wajib + (int) $member->simpanan_sukarela;
+            $member->save();
+
+            $locked->update(['status' => 'Aktif']);
+            LedgerService::catatSimpanan($locked->fresh());
+        });
     }
 
     public function tarik(Request $request)

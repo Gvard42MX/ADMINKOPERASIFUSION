@@ -6,6 +6,7 @@ use App\Enums\User\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Koperasi\Pinjaman;
 use App\Services\Koperasi\AuditService;
+use App\Services\Koperasi\LedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -13,6 +14,8 @@ class PelunasanController extends Controller
 {
     public function index()
     {
+        \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+
         $pinjaman = Pinjaman::with('anggota')
             ->whereIn('status', ['Aktif', 'Menunggak'])
             ->orderBy('tanggal_pengajuan', 'desc')
@@ -46,6 +49,10 @@ class PelunasanController extends Controller
             return redirect()->back()->with('error', 'Pinjaman ini sudah lunas.');
         }
 
+        if (!in_array($pinjaman->status, ['Aktif', 'Menunggak'], true)) {
+            return redirect()->back()->with('error', 'Hanya pinjaman berstatus Aktif atau Menunggak yang dapat dilunasi.');
+        }
+
         $buktiPath = $request->hasFile('bukti_transfer')
             ? $request->file('bukti_transfer')->store('bukti-pembayaran', 'local')
             : $pinjaman->bukti_transfer;
@@ -53,6 +60,8 @@ class PelunasanController extends Controller
         DB::transaction(function () use ($pinjaman, $buktiPath) {
             $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
             $before = $locked->toArray();
+            $dibayar = (int) $locked->sisa_pinjaman;
+            $denda = min((int) $locked->denda, $dibayar);
 
             $locked->update([
                 'jumlah_cicilan_dibayar' => $locked->tenor,
@@ -63,6 +72,15 @@ class PelunasanController extends Controller
                 'bukti_transfer' => $buktiPath,
                 'diperbarui_oleh' => auth()->id(),
             ]);
+
+            LedgerService::catatPembayaranPinjaman(
+                $locked,
+                $dibayar - $denda,
+                $denda,
+                now()->toDateString(),
+                $buktiPath !== $before['bukti_transfer'] ? $buktiPath : null,
+                'Pelunasan pinjaman #' . $locked->id . '.'
+            );
 
             $actor = auth()->user()?->role === UserRole::ADMIN_PELUNASAN->value ? 'Petugas pelunasan' : 'Admin';
             AuditService::catat(

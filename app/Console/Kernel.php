@@ -12,7 +12,8 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        // Koperasi: sinkronkan denda & status Menunggak setiap hari.
+        $schedule->command('koperasi:hitung-denda')->dailyAt('00:05')->withoutOverlapping();
     }
 
     /**

@@ -1208,11 +1208,13 @@
 
                                         <td>
 
-                                            <span class="badge badge-success">
-
-                                                Berhasil
-
-                                            </span>
+                                            @if(($item->status ?? null) === 'Menunggu')
+                                                <span class="badge badge-warning" style="background:#FEF3C7;color:#B45309;">Menunggu Verifikasi</span>
+                                            @elseif(($item->status ?? null) === 'Ditolak')
+                                                <span class="badge badge-danger" style="background:#FFE4E6;color:#BE123C;">Ditolak</span>
+                                            @else
+                                                <span class="badge badge-success">Berhasil</span>
+                                            @endif
 
                                         </td>
 
@@ -1276,7 +1278,7 @@
 
             {{-- FORM --}}
 
-            <form method="POST" action="{{ route('koperasi.member.simpanan.store') }}">
+            <form method="POST" action="{{ route('koperasi.member.simpanan.store') }}" enctype="multipart/form-data">
 
                 @csrf
 
@@ -1419,6 +1421,30 @@
 
 
                     @error('tanggal_transaksi')
+
+                        <div class="saving-error">
+                            {{ $message }}
+                        </div>
+
+                    @enderror
+
+                </div>
+
+
+                {{-- BUKTI TRANSFER --}}
+
+                <div class="saving-form-group">
+
+                    <label for="bukti_transfer">
+                        Bukti Transfer
+                    </label>
+
+                    <input type="file" id="bukti_transfer" name="bukti_transfer"
+                        accept=".jpg,.jpeg,.png,.webp,.pdf" required>
+
+                    <small style="color:#64748B;font-size:12px;">JPG, PNG, WEBP, atau PDF, maksimal 5 MB. Saldo bertambah setelah setoran diverifikasi admin.</small>
+
+                    @error('bukti_transfer')
 
                         <div class="saving-error">
                             {{ $message }}

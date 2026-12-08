@@ -11,7 +11,7 @@
             <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-[#0F172A]">Verifikasi Anggota</h1>
                 <p class="text-xs sm:text-sm text-[#64748B] mt-1">
-                    Tinjau pengajuan verifikasi identitas dan pembayaran dari halaman profil anggota. Pembayaran mengikuti data yang sudah ada: bukti dan keterangan, tanpa nominal atau rekening baru.
+                    Tinjau pengajuan verifikasi identitas, pembayaran, dan setoran simpanan anggota. Setoran baru menambah saldo setelah disetujui. Pembayaran mengikuti data yang sudah ada: bukti dan keterangan, tanpa nominal atau rekening baru.
                 </p>
             </div>
         </div>
@@ -54,7 +54,7 @@
                 <label class="block text-[11px] font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">Jenis</label>
                 <select name="jenis" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:border-[#2563EB]">
                     <option value="">Semua jenis</option>
-                    @foreach(['Identitas', 'Pembayaran'] as $jenis)
+                    @foreach(['Identitas', 'Pembayaran', 'Setoran'] as $jenis)
                         <option value="{{ $jenis }}" {{ request('jenis') === $jenis ? 'selected' : '' }}>{{ $jenis }}</option>
                     @endforeach
                 </select>
@@ -100,7 +100,14 @@
                                 <div class="font-bold text-[#0F172A]">{{ $item->user->nama_lengkap ?? '-' }}</div>
                                 <div class="text-[#64748B] mt-0.5">{{ $item->user->email ?? '-' }}</div>
                             </td>
-                            <td class="px-5 py-3 text-[#0F172A]">{{ $item->jenis }}</td>
+                            <td class="px-5 py-3 text-[#0F172A]">
+                                {{ $item->jenis }}
+                                @if($item->transaksiSimpanan)
+                                    <div class="text-[#64748B] mt-0.5">{{ $item->transaksiSimpanan->jenis_simpanan }} &middot; Rp{{ number_format((int) $item->transaksiSimpanan->nominal, 0, ',', '.') }}</div>
+                                @elseif($item->pinjaman)
+                                    <div class="text-[#64748B] mt-0.5">Pinjaman #{{ $item->pinjaman->id }}</div>
+                                @endif
+                            </td>
                             <td class="px-5 py-3 text-[#64748B]">{{ $item->created_at->format('d M Y H:i') }}</td>
                             <td class="px-5 py-3">
                                 @if($item->status === 'Menunggu')

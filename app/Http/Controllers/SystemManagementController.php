@@ -82,9 +82,16 @@ class SystemManagementController extends Controller
 
     public function index()
     {
+        $koperasiSummary = null;
+        if (\App\Services\Koperasi\KoperasiSummaryService::tersedia()) {
+            \App\Services\Koperasi\PinjamanDendaService::sinkronHarianJikaPerlu();
+            $koperasiSummary = \App\Services\Koperasi\KoperasiSummaryService::ringkasan();
+        }
+
         return $this->renderPage('overview', [
             'systems' => $this->systemStatuses(),
             'blastFlows' => $this->blastFlows(),
+            'koperasiSummary' => $koperasiSummary,
         ]);
     }
 

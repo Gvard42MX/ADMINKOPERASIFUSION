@@ -22,7 +22,7 @@ class SimpananExport
                     $transaksi->anggota->id_anggota ?? '-',
                     $transaksi->anggota->nama ?? '-',
                     $transaksi->jenis_simpanan,
-                    $transaksi->nominal,
+                    (($transaksi->arah ?? 'MASUK') === 'KELUAR' ? -1 : 1) * (int) $transaksi->nominal,
                     $transaksi->tanggal_transaksi ? $transaksi->tanggal_transaksi->format('Y-m-d') : null,
                     $transaksi->status,
                     $transaksi->keterangan ?? '-',
