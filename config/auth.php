@@ -123,6 +123,9 @@ return [
     |
     */
 
-    'initial_user_password' => env('INITIAL_USER_PASSWORD', 'Password-123!'),
+    'initial_user_password' => env('INITIAL_USER_PASSWORD'),
+
+    // Hanya untuk komputer lokal; diabaikan di production.
+    'allow_default_password_login' => (bool) env('ALLOW_DEFAULT_PASSWORD_LOGIN', false),
 
 ];

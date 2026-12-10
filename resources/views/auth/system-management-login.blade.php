@@ -85,25 +85,28 @@
             <button type="submit" class="btn btn-primary btn-system">Masuk Sistem Management</button>
 
             <div class="sm-reset-box">
-                <p class="sm-reset-title">Lupa atau ubah password via email link</p>
-                <form method="POST" action="{{ route('system-management.password.email') }}" class="sm-reset-row">
-                    @csrf
+                <p class="sm-reset-title">Lupa atau ubah password via kode OTP email</p>
+                <div class="sm-reset-row">
                     <input
                         type="email"
                         name="email"
+                        form="sm-reset-form"
                         value="{{ old('email', 'ridodwikurniawan@gmail.com') }}"
                         class="form-control @error('email') is-invalid @enderror"
                         autocomplete="email"
                         required
                     >
-                    <button type="submit" class="btn btn-outline-primary">
-                        <i class="fas fa-envelope"></i> Kirim Link
+                    <button type="submit" form="sm-reset-form" class="btn btn-outline-primary">
+                        <i class="fas fa-envelope"></i> Kirim OTP
                     </button>
-                </form>
+                </div>
                 @error('email')<span class="text-danger small d-block mt-2">{{ $message }}</span>@enderror
             </div>
 
             <a class="sm-link" href="{{ route('login') }}">Kembali ke login umum</a>
+        </form>
+        <form id="sm-reset-form" method="POST" action="{{ route('system-management.password.email') }}" hidden>
+            @csrf
         </form>
     </section>
 </main>

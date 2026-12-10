@@ -3,9 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\DTOs\Finance\StatementFilterDTO;
+use App\Enums\Asset\AssetUnit;
 use App\Enums\Portal\PortalPermission;
+use App\Enums\Report\Maintenance\AssetMaintenanceReportStatus;
 use App\Enums\User\UserRole;
 use App\Models\FinanceReport;
+use App\Models\Log\MaintenanceLog;
 use App\Services\AccessControl\PermissionService;
 use App\Services\Koperasi\KoperasiSummaryService;
 use App\Services\Koperasi\PinjamanDendaService;
@@ -120,10 +123,51 @@ class DashboardController extends Controller
                 'url' => route('finance.depreciation.index'),
             ] : null,
             'assetStatisticsByUnit' => $assetStatisticsByUnit,
+            'assetChart' => $this->buildAssetUnitSeries($assetStatisticsByUnit),
+            'maintenanceChart' => $this->buildMaintenanceSeries(),
             'showKoperasiWidgets' => $showKoperasiWidgets,
             'koperasiSummary' => $koperasiSummary,
             'koperasiChart' => $koperasiChart,
         ];
+    }
+
+    /**
+     * Jumlah aset per unit; unit yang belum punya aset tetap tampil dengan nilai 0.
+     *
+     * @return array{labels:array<int,string>,values:array<int,int>}
+     */
+    private function buildAssetUnitSeries(\Illuminate\Support\Collection $statistics): array
+    {
+        $totals = [];
+        foreach (AssetUnit::cases() as $unit) {
+            $totals[$unit->value] = 0;
+        }
+
+        foreach ($statistics as $row) {
+            $totals[(string) ($row->unit ?? __('app.dashboard.unassigned'))] = (int) $row->total_assets;
+        }
+
+        return ['labels' => array_map('strval', array_keys($totals)), 'values' => array_values($totals)];
+    }
+
+    /**
+     * Jumlah laporan service aset 6 bulan terakhir: semua laporan dan yang sudah disetujui.
+     *
+     * @return array{labels:array<int,string>,total:array<int,int>,approved:array<int,int>}
+     */
+    private function buildMaintenanceSeries(): array
+    {
+        $series = ['labels' => [], 'total' => [], 'approved' => []];
+
+        foreach (KoperasiSummaryService::periodeBulanan(6) as [$label, $start, $end]) {
+            $query = MaintenanceLog::query()->whereBetween('date', [$start->toDateString(), $end->toDateString()]);
+
+            $series['labels'][] = $label;
+            $series['total'][] = (clone $query)->count();
+            $series['approved'][] = $query->where('status', AssetMaintenanceReportStatus::APPROVED->value)->count();
+        }
+
+        return $series;
     }
 
     /**

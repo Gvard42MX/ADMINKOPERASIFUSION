@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Email - SOY YPIK PAM JAYA</title>
+    <title>{{ $pageTitle ?? 'Verifikasi Email' }} - SOY YPIK PAM JAYA</title>
 
     <!-- Google Font: Plus Jakarta Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -395,8 +395,8 @@
 
             <!-- HEADER -->
             <div class="header">
-                <h1>Verifikasi Email</h1>
-                <p>Silakan verifikasi alamat email Anda untuk melanjutkan pendaftaran.</p>
+                <h1>{{ $pageTitle ?? 'Verifikasi Email' }}</h1>
+                <p>{{ $pageDescription ?? 'Silakan verifikasi alamat email Anda untuk melanjutkan pendaftaran.' }}</p>
             </div>
 
             <!-- EMAIL BOX -->
@@ -422,7 +422,7 @@
             @endif
 
             <!-- OTP FORM -->
-            <form action="{{ route('register.verify.submit') }}" method="POST">
+            <form action="{{ $verifyAction ?? route('register.verify.submit') }}" method="POST">
                 @csrf
 
                 <div class="form-group">
@@ -468,7 +468,7 @@
             <!-- RESEND SECTION -->
             <div class="resend-section">
                 <p class="resend-text">Tidak menerima kode OTP?</p>
-                <form action="{{ route('register.resend') }}" method="POST">
+                <form action="{{ $resendAction ?? route('register.resend') }}" method="POST">
                     @csrf
                     <input type="hidden" name="email_token" value="{{ encrypt($email) }}">
                     <button type="submit" class="resend-button">
@@ -478,9 +478,9 @@
             </div>
 
             <!-- BACK LINK -->
-            <a href="{{ route('register') }}" class="back-link">
+            <a href="{{ $backUrl ?? route('register') }}" class="back-link">
                 <i data-lucide="arrow-left" style="width: 15px; height: 15px;"></i>
-                <span>Kembali ke Pendaftaran</span>
+                <span>{{ $backLabel ?? 'Kembali ke Pendaftaran' }}</span>
             </a>
 
         </div>

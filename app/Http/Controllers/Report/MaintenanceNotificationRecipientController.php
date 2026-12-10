@@ -44,6 +44,23 @@ class MaintenanceNotificationRecipientController extends Controller
         }
     }
 
+    public function updateMaster(\Illuminate\Http\Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'string', 'email:rfc', 'max:255'],
+        ], [
+            'email.required' => 'Email utama wajib diisi.',
+            'email.email' => 'Format email utama tidak valid.',
+        ]);
+
+        $this->service->setMasterRecipient(strtolower(trim($data['email'])));
+
+        return response()->json([
+            'message' => 'Email utama maintenance berhasil diganti.',
+            'data' => $this->service->getRecipientPayload(),
+        ]);
+    }
+
     public function destroy(MaintenanceNotificationRecipient $recipient): JsonResponse
     {
         try {

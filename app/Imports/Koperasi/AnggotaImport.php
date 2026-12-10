@@ -49,14 +49,19 @@ class AnggotaImport
                 }
             }
 
-            AnggotaKoperasi::updateOrCreate(
-                ['id_anggota' => $idAnggota],
-                [
-                    'nama' => $nama,
-                    'no_hp' => !empty($row['no_hp']) ? trim((string) $row['no_hp']) : null,
-                    'tanggal_join' => $tanggalJoin,
-                ]
-            );
+            $anggota = AnggotaKoperasi::firstOrNew(['id_anggota' => $idAnggota]);
+            $baru = !$anggota->exists;
+
+            $anggota->fill([
+                'nama' => $nama,
+                'no_hp' => !empty($row['no_hp']) ? trim((string) $row['no_hp']) : null,
+                'tanggal_join' => $tanggalJoin,
+            ])->save();
+
+            // Data baru dari import admin dianggap anggota; status data lama tidak diubah.
+            if ($baru) {
+                $anggota->verifikasi((string) auth()->id() ?: null);
+            }
 
             $this->jumlahBerhasil++;
         }

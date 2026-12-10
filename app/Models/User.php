@@ -5,6 +5,7 @@ namespace App\Models;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 
 use App\Models\Koperasi\AnggotaKoperasi;
+use App\Models\Koperasi\ApiAccessToken;
 use App\Models\Koperasi\PengajuanVerifikasi;
 use App\Models\Koperasi\PersetujuanSuratPinjaman;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -14,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class User extends Authenticatable
 {
@@ -49,6 +51,20 @@ class User extends Authenticatable
     public function getNamaLengkapAttribute(?string $value): string
     {
         return (string) ($value ?: $this->attributes['name'] ?? '');
+    }
+
+    /**
+     * Hapus token API milik user. ID user berupa UUID sedangkan tokenable_id bertipe angka,
+     * sehingga perbandingan langsung ditolak MySQL (error 1292).
+     */
+    public function revokeTokens(): void
+    {
+        PersonalAccessToken::query()
+            ->where('tokenable_type', $this->getMorphClass())
+            ->whereRaw('CAST(tokenable_id AS CHAR) = ?', [(string) $this->getKey()])
+            ->delete();
+
+        ApiAccessToken::query()->where('user_id', $this->getKey())->delete();
     }
 
     public function financeReports(): HasMany

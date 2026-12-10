@@ -58,9 +58,8 @@
         </div>
         <div class="card-body login-card-body">
 
-            <form id="reset-password-form" action="{{ route('password.update') }}" method="post">
+            <form id="reset-password-form" action="{{ route('password.otp.update') }}" method="post">
                 @csrf
-                <input type="hidden" name="token" value="{{ $token }}">
                 <div class="form-group">
                     <label for="email">
                         <i class="fas fa-user"></i>    
@@ -106,11 +105,6 @@
                         name="password_confirmation"
                         placeholder="Masukkan password"
                         >
-                    @error('token')
-                        <div class="invalid-feedback">
-                            {{ $message }}
-                        </div>
-                    @enderror
                 </div>
                 <div class="row d-flex align-items-center">
                     <!-- /.col -->

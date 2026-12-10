@@ -22,9 +22,27 @@ class MaintenanceNotificationService
         private EmailBlastService $emailBlastService
     ) {}
 
+    private const MASTER_SETTING_KEY = 'maintenance_master_email';
+
+    /**
+     * Email utama bisa diganti dari dashboard; MASTER_RECIPIENT hanya nilai awal.
+     */
     public function getMasterRecipient(): string
     {
-        return self::MASTER_RECIPIENT;
+        $email = \App\Models\AppSetting::query()->where('key', self::MASTER_SETTING_KEY)->first()?->value['email'] ?? null;
+
+        return filled($email) ? (string) $email : self::MASTER_RECIPIENT;
+    }
+
+    public function setMasterRecipient(string $email): void
+    {
+        \App\Models\AppSetting::query()->updateOrCreate(
+            ['key' => self::MASTER_SETTING_KEY],
+            ['value' => ['email' => $email]]
+        );
+
+        // Alamat yang jadi email utama tidak perlu tercatat lagi sebagai tambahan.
+        MaintenanceNotificationRecipient::query()->where('email', $email)->delete();
     }
 
     public function sendForLog(

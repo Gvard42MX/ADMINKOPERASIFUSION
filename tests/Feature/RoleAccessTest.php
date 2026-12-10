@@ -105,7 +105,7 @@ class RoleAccessTest extends TestCase
         preg_match_all('/<canvas\b[^>]*\bid="([^"]+)"/i', $html, $matches);
 
         // Superadmin melihat unit bisnis Koperasi (arus dana) + grafik Finance; grafik pengiriman pesan tidak boleh tampil lagi.
-        $this->assertSame(['chart-koperasi', 'chart-income', 'chart-expense'], $matches[1], 'Grafik pengiriman pesan tidak boleh tampil lagi.');
+        $this->assertSame(['chart-asset-unit', 'chart-maintenance', 'chart-koperasi', 'chart-koperasi-posisi', 'chart-koperasi-anggota', 'chart-koperasi-kas', 'chart-koperasi-menunggu', 'chart-income', 'chart-expense'], $matches[1], 'Grafik pengiriman pesan tidak boleh tampil lagi.');
     }
 
     public function test_login_redirects_koperasi_admin_to_koperasi_dashboard(): void

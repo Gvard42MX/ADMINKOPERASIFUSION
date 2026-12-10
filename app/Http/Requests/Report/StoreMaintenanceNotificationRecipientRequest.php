@@ -35,7 +35,7 @@ class StoreMaintenanceNotificationRecipientRequest extends FormRequest
     {
         $validator->after(function (Validator $validator): void {
             if (
-                strtolower((string) $this->input('email')) === strtolower(MaintenanceNotificationService::MASTER_RECIPIENT)
+                strtolower((string) $this->input('email')) === strtolower(app(MaintenanceNotificationService::class)->getMasterRecipient())
             ) {
                 $validator->errors()->add(
                     'email',

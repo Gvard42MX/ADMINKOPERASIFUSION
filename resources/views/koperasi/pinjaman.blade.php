@@ -214,7 +214,7 @@
 
                 <div id="memberDropdownList" class="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-[#E2E8F0] rounded-xl shadow-xl z-50 hidden divide-y divide-[#E2E8F0]">
                     @foreach($anggota as $item)
-                        <div data-member-id="{{ $item->id }}" data-member-name="{{ $item->nama }}" data-member-code="{{ $item->id_anggota }}"
+                        <div data-member-id="{{ $item->id }}" data-member-name="{{ $item->nama }}" data-member-code="{{ $item->id_anggota }}" data-member-kategori="{{ $item->kategoriBunga() }}"
                             onclick="selectMember({{ $item->id }}, this.dataset.memberName + ' (' + this.dataset.memberCode + ')')"
                             class="px-4 py-2.5 text-xs font-medium text-[#0F172A] hover:bg-[#2563EB] hover:text-white cursor-pointer transition-colors duration-150">
                             {{ $item->nama }} ({{ $item->id_anggota }})
@@ -250,10 +250,10 @@
             <div>
                 <label class="block text-[11px] font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">KATEGORI DEBITUR*</label>
                 <div class="relative">
-                    <select name="kategori_debitur" id="inputKategori" onchange="calculateSummary()" required
+                    <select name="kategori_debitur" id="inputKategori" tabindex="-1" style="pointer-events: none;"
                         class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs font-medium text-[#0F172A] focus:outline-none focus:border-[#2563EB] focus:bg-white transition appearance-none cursor-pointer">
                         @foreach(\App\Models\Koperasi\PengaturanBunga::KATEGORI as $kategori)
-                            <option value="{{ $kategori }}">{{ $kategori }}</option>
+                            <option value="{{ $kategori }}">{{ $kategori === 'Pegawai' ? 'Anggota' : 'Umum' }}</option>
                         @endforeach
                     </select>
                     <i data-lucide="chevron-down" class="absolute right-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#64748B] pointer-events-none"></i>
@@ -1290,6 +1290,14 @@ function selectMember(id, displayText) {
     if (selectedMember) selectedMember.value = id;
     if (input) input.value = displayText;
     if (list) list.classList.add('hidden');
+
+    // Kategori bunga mengikuti status verifikasi anggota yang dipilih.
+    const row = document.querySelector('[data-member-id="' + id + '"]');
+    const kategori = document.getElementById('inputKategori');
+    if (row && kategori) {
+        kategori.value = row.dataset.memberKategori;
+        calculateSummary();
+    }
 }
 
 document.addEventListener('click', function(e) {

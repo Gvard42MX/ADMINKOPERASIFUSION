@@ -102,10 +102,15 @@ Route::middleware('guest')
     ->controller(ResetPasswordController::class)
     ->group(function () {
         Route::get('forgot-password', 'request')->name('password.request');
-        Route::post('forgot-password', 'sendResetLink')->middleware('throttle:password-reset')->name('password.email');
+        Route::post('forgot-password', 'sendOtp')->middleware('throttle:password-reset')->name('password.email');
+        Route::get('forgot-password/verify', 'showOtp')->name('password.otp');
+        Route::post('forgot-password/verify', 'verifyOtp')->middleware('throttle:otp')->name('password.otp.verify');
+        Route::post('forgot-password/resend', 'resendOtp')->middleware('throttle:otp')->name('password.otp.resend');
+        Route::get('forgot-password/reset', 'showNewPasswordForm')->name('password.otp.reset');
+        Route::post('forgot-password/reset', 'updatePasswordWithOtp')->middleware('throttle:otp')->name('password.otp.update');
     });
 
-Route::post('system-management/forgot-password', [ResetPasswordController::class, 'sendSystemManagementResetLink'])
+Route::post('system-management/forgot-password', [ResetPasswordController::class, 'sendSystemManagementOtp'])
     ->middleware(['guest', 'throttle:system-management-login'])
     ->name('system-management.password.email');
 
@@ -199,6 +204,7 @@ Route::prefix('dashboard/maintenance-notification-recipients')
     ->group(function () {
         Route::get('/', 'index')->name('index');
         Route::post('/', 'store')->name('store');
+        Route::post('/master', 'updateMaster')->name('master');
         Route::delete('/{recipient}', 'destroy')->name('destroy');
     });
 
@@ -209,17 +215,7 @@ Route::prefix('dashboard/maintenance-notification-recipients')
 */
 Route::prefix('discussion')
     ->name('discussion.')
-    ->middleware(['auth', 'role:' . implode(',', [
-        UserRole::USER->value,
-        UserRole::ADMIN->value,
-        UserRole::IT_SUPPORT->value,
-        UserRole::ASSET_MANAGER->value,
-        UserRole::FINANCE->value,
-        UserRole::PEMBINA->value,
-        UserRole::BLASTING->value,
-        UserRole::QC->value,
-        UserRole::SYSTEM_MANAGEMENT->value,
-    ])])
+    ->middleware(['auth', 'role:' . implode(',', \App\Models\DiscussionChannel::staffRoles())])
     ->controller(DiscussionController::class)
     ->group(function () {
         Route::get('/', 'index')->name('index');
@@ -232,11 +228,32 @@ Route::prefix('discussion')
         Route::get('/messages/{message}/attachment-preview', 'attachmentPreview')->name('messages.attachment-preview');
     });
 
+// Grup diskusi hanya dikelola superadmin.
+Route::prefix('discussion/channels')
+    ->name('discussion.channels.')
+    ->middleware(['auth', 'role:' . UserRole::IT_SUPPORT->value . ',' . UserRole::SYSTEM_MANAGEMENT->value])
+    ->controller(\App\Http\Controllers\DiscussionChannelController::class)
+    ->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::put('/{channel}', 'update')->name('update');
+        Route::delete('/{channel}', 'destroy')->name('destroy');
+    });
+
 /*
 |--------------------------------------------------------------------------
 | Asset Management
 |--------------------------------------------------------------------------
 */
+// Unit bisnis aset hanya dikelola superadmin.
+Route::prefix('asset-units')
+    ->name('asset-units.')
+    ->middleware(['auth', 'role:' . UserRole::IT_SUPPORT->value . ',' . UserRole::SYSTEM_MANAGEMENT->value])
+    ->controller(\App\Http\Controllers\Asset\AssetUnitController::class)
+    ->group(function () {
+        Route::post('/', 'store')->name('store');
+        Route::delete('/{unit}', 'destroy')->whereNumber('unit')->name('destroy');
+    });
+
 Route::prefix('asset-management')
     ->name('asset-management.')
     ->middleware(['auth', 'check_access:asset_management.read'])
@@ -255,6 +272,7 @@ Route::prefix('asset-management')
         Route::get('/edit/{id}', 'showEditForm')
             ->middleware('check_access:asset_management.update')
             ->name('edit-form');
+        Route::get('/{id}/history', 'history')->name('history');
         Route::get('/{id}/qr-code', 'showQrCode')->name('qr-code');
         Route::get('/{id}/qr-code/pdf', 'downloadQrCodePdf')->name('qr-code.pdf');
         Route::get('/download-qr-code', 'downloadQrCode')->name('download-qr-code');
@@ -701,9 +719,6 @@ Route::get('assets/{id}', [PublicAssetController::class, 'show'])
 
 Route::get('reset-password/{token}', [ResetPasswordController::class, 'index'])
     ->name('password.reset');
-
-Route::post('reset-password', [ResetPasswordController::class, 'reset'])
-    ->name('password.update');
 
 /*
 |--------------------------------------------------------------------------

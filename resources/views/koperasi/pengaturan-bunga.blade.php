@@ -42,9 +42,9 @@
                 @forelse($pengaturan as $item)
                     <tr class="hover:bg-[#F8FAFC] transition duration-150">
                         <td class="px-6 py-4">
-                            <div class="text-xs font-bold text-[#0F172A]">{{ $item->kategori }}</div>
+                            <div class="text-xs font-bold text-[#0F172A]">{{ $item->kategori === 'Pegawai' ? 'Anggota' : $item->kategori }}</div>
                             <div class="text-[11px] font-medium text-[#64748B] mt-0.5">
-                                {{ $item->kategori === 'Pegawai' ? 'Pegawai / anggota internal' : 'Orang luar / umum' }}
+                                {{ $item->kategori === 'Pegawai' ? 'Anggota terverifikasi' : 'Umum (belum diverifikasi)' }}
                             </div>
                         </td>
                         <td class="px-6 py-4">

@@ -19,7 +19,9 @@ class DiscussionController extends Controller
         $channels = DiscussionChannel::query()
             ->where('is_active', true)
             ->orderBy('name')
-            ->get();
+            ->get()
+            ->filter(fn (DiscussionChannel $channel) => $channel->isAccessibleBy($request->user()))
+            ->values();
 
         abort_if($channels->isEmpty(), 404, 'Kanal diskusi belum tersedia.');
 
@@ -47,6 +49,7 @@ class DiscussionController extends Controller
             'initialMessages' => $messages->map(fn (DiscussionMessage $message) => $this->serializeMessage($message))->values()->all(),
             'initialPinnedMessages' => $this->getPinnedMessages((int) $activeChannel->id),
             'currentUserId' => (string) auth()->id(),
+            'canManageChannels' => DiscussionChannel::isSupervisor($request->user()),
         ]);
     }
 
@@ -58,6 +61,7 @@ class DiscussionController extends Controller
         ]);
 
         $channelId = (int) $validated['channel_id'];
+        $this->authorizeChannel($channelId);
         $afterId = (int) ($validated['after_id'] ?? 0);
         $this->releaseExpiredPins($channelId);
 
@@ -91,6 +95,7 @@ class DiscussionController extends Controller
     public function store(DiscussionMessageStoreRequest $request): JsonResponse
     {
         $validated = $request->validated();
+        $this->authorizeChannel((int) $validated['channel_id']);
 
         $attachmentPath = null;
         $attachmentName = null;
@@ -144,6 +149,7 @@ class DiscussionController extends Controller
 
     public function pin(Request $request, DiscussionMessage $message): JsonResponse
     {
+        $this->authorizeChannel((int) $message->channel_id);
         $validated = $request->validate([
             'channel_id' => ['nullable', 'integer', 'exists:discussion_channels,id'],
             'action' => ['nullable', 'in:pin,unpin'],
@@ -195,6 +201,7 @@ class DiscussionController extends Controller
 
     public function destroy(Request $request, DiscussionMessage $message): JsonResponse
     {
+        $this->authorizeChannel((int) $message->channel_id);
         $validated = $request->validate([
             'channel_id' => ['nullable', 'integer', 'exists:discussion_channels,id'],
         ]);
@@ -232,6 +239,7 @@ class DiscussionController extends Controller
 
     public function attachment(DiscussionMessage $message): StreamedResponse
     {
+        $this->authorizeChannel((int) $message->channel_id);
         abort_if(empty($message->attachment_path) || empty($message->attachment_name), 404);
         abort_unless(Storage::disk('local')->exists($message->attachment_path), 404);
 
@@ -243,6 +251,7 @@ class DiscussionController extends Controller
 
     public function attachmentPreview(DiscussionMessage $message): StreamedResponse
     {
+        $this->authorizeChannel((int) $message->channel_id);
         abort_if(empty($message->attachment_path) || empty($message->attachment_name), 404);
         abort_unless($this->isImageAttachment($message->attachment_name), 404);
         abort_unless(Storage::disk('local')->exists($message->attachment_path), 404);
@@ -259,6 +268,7 @@ class DiscussionController extends Controller
 
     public function voiceNote(DiscussionMessage $message): StreamedResponse
     {
+        $this->authorizeChannel((int) $message->channel_id);
         abort_if(empty($message->voice_note_path) || empty($message->voice_note_name), 404);
         abort_unless(Storage::disk('local')->exists($message->voice_note_path), 404);
 
@@ -269,6 +279,15 @@ class DiscussionController extends Controller
                 'Content-Type' => Storage::disk('local')->mimeType($message->voice_note_path) ?: 'audio/webm',
                 'Content-Disposition' => 'inline; filename="' . $message->voice_note_name . '"',
             ]
+        );
+    }
+
+    private function authorizeChannel(int $channelId): void
+    {
+        abort_unless(
+            DiscussionChannel::query()->find($channelId)?->isAccessibleBy(auth()->user()),
+            403,
+            'Anda bukan anggota grup ini.'
         );
     }
 

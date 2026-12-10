@@ -11,17 +11,17 @@ $badgeMap = [
 
 $isUserCanUpdate = app(PermissionService::class)->checkAccess(auth()->user(), PortalPermission::MAINTENANCE_REPORT_UPDATE->value);
 $maintenanceNotificationConfig = $notificationRecipients ?? [
-    'master' => \App\Services\Report\MaintenanceNotificationService::MASTER_RECIPIENT,
+    'master' => app(\App\Services\Report\MaintenanceNotificationService::class)->getMasterRecipient(),
     'stored' => [],
-    'all' => [\App\Services\Report\MaintenanceNotificationService::MASTER_RECIPIENT],
-    'allDisplay' => \App\Services\Report\MaintenanceNotificationService::MASTER_RECIPIENT,
+    'all' => [app(\App\Services\Report\MaintenanceNotificationService::class)->getMasterRecipient()],
+    'allDisplay' => app(\App\Services\Report\MaintenanceNotificationService::class)->getMasterRecipient(),
     'additionalCount' => 0,
     'totalCount' => 1,
 ];
 $maintenanceNotificationMasterRecipient = (string) data_get(
     $maintenanceNotificationConfig,
     'master',
-    \App\Services\Report\MaintenanceNotificationService::MASTER_RECIPIENT
+    app(\App\Services\Report\MaintenanceNotificationService::class)->getMasterRecipient()
 );
 $maintenanceNotificationAdditionalCount = (int) data_get($maintenanceNotificationConfig, 'additionalCount', 0);
 @endphp

@@ -3,7 +3,7 @@
 namespace App\Models\Asset;
 
 use App\Enums\Asset\AssetCategory;
-use App\Enums\Asset\AssetUnit;
+use App\Casts\AssetUnitCast;
 use App\Models\AssetDepreciation;
 use App\Models\FinanceAssetPolicy;
 use App\Models\Log\MaintenanceLog;
@@ -39,7 +39,7 @@ class Asset extends Model
 
     protected $casts = [
         'category' => AssetCategory::class,
-        'unit' => AssetUnit::class,
+        'unit' => AssetUnitCast::class,
         'last_imported_at' => 'datetime',
         'purchase_price' => 'decimal:2',
     ];
@@ -63,7 +63,7 @@ class Asset extends Model
         $validator = Validator::make($data, 
             [
                 'category' => ['required', Rule::enum(AssetCategory::class)], 
-                'unit' => ['required', Rule::enum(AssetUnit::class)],
+                'unit' => ['required', Rule::exists('asset_units', 'name')],
                 'account_code' => [
                     'required',
                     'string',

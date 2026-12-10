@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\User;
 
+use Illuminate\Validation\Rule;
 use App\DTOs\User\RegisterUserDTO;
 use App\DTOs\User\UserDataDTO;
 use App\Enums\User\UserRole;
@@ -89,11 +90,12 @@ class UserManagementController extends Controller
         $dto = RegisterUserDTO::fromArray($request->validated());
         $this->ensureCanAssignPrivilegedRole($dto->role);
 
-        $this->service->createUser($dto);
+        $password = $this->service->generateInitialPassword();
+        $this->service->createUser($dto, $password);
 
         session()->flash(
             'success',
-            'User berhasil ditambahkan. Password sementara: ' . $this->service->getInitialUserPassword()
+            'User berhasil ditambahkan. Password sementara (hanya ditampilkan sekali): ' . $password
         );
         return response()->json(['success' => true]);
     }
@@ -146,10 +148,11 @@ class UserManagementController extends Controller
         );
 
         $validated = $request->validate([
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', Rule::notIn(App\Support\DefaultPassword::all())],
         ], [
             'password.required' => __('app.user_management.password_required'),
             'password.min' => __('app.user_management.password_min', ['min' => 8]),
+            'password.not_in' => 'Password bawaan tidak boleh dipakai.',
         ]);
 
         try

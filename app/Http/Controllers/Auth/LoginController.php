@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\CaptchaService;
 use App\Services\SystemManagement\ClientContextService;
+use App\Support\DefaultPassword;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
@@ -65,6 +66,12 @@ class LoginController extends Controller
                 ->route('login')
                 ->withErrors(['email' => 'Email Anda belum diverifikasi. Silakan verifikasi OTP terlebih dahulu.'])
                 ->withInput($request->only('email', 'remember'));
+        }
+
+        if (DefaultPassword::blocksLogin($password)) {
+            return redirect()
+                ->route('password.request', ['email' => $user->email])
+                ->with('success', 'Akun ini masih memakai password bawaan. Demi keamanan, buat password baru lewat kode OTP.');
         }
 
         Auth::login($user, $remember);

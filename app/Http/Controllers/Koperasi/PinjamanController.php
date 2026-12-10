@@ -94,7 +94,6 @@ class PinjamanController extends Controller
             'anggota_id' => 'required|exists:anggota_koperasi,id',
             'nominal_pinjaman' => 'required|integer|min:1000',
             'tenor' => 'required|integer|min:1|max:360',
-            'kategori_debitur' => 'required|in:' . implode(',', PengaturanBunga::KATEGORI),
             'tanggal_pengajuan' => 'required|date',
             'status' => 'nullable|in:Aktif,Menunggak,Lunas',
             'jumlah_cicilan_dibayar' => 'nullable|integer|min:0',
@@ -102,6 +101,9 @@ class PinjamanController extends Controller
             'nomor_akun_pencairan' => ['required', 'string', 'max:50', 'regex:/^[0-9+]{8,20}$/'],
             'nama_penyedia_pencairan' => ['nullable', 'required_if:metode_pencairan,Bank,Lainnya', 'string', 'max:100'],
         ]);
+
+        // Kategori bunga mengikuti status verifikasi, bukan pilihan di form.
+        $data['kategori_debitur'] = AnggotaKoperasi::findOrFail($data['anggota_id'])->kategoriBunga();
 
         if ($data['metode_pencairan'] === 'Bank') {
             $anggotaBank = AnggotaKoperasi::with('user')->find($data['anggota_id']);

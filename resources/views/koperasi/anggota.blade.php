@@ -64,6 +64,7 @@
                         <th class="py-3.5 px-4 font-bold w-[25%]">Nama Anggota</th>
                         <th class="py-3.5 px-4 font-bold w-[25%]">Nomor HP</th>
                         <th class="py-3.5 px-4 font-bold w-[20%]">Tanggal Bergabung</th>
+                        <th class="py-3.5 px-4 font-bold w-[20%]">Status</th>
                         <th class="py-3.5 px-4 font-bold text-center w-[10%]">Aksi</th>
                     </tr>
                 </thead>
@@ -98,6 +99,25 @@
                 {{ optional($item->tanggal_join ?? $item->created_at)->format('d M Y') }}
             </td>
 
+            {{-- Status verifikasi --}}
+            <td class="py-4 px-4 text-xs">
+                @if($item->isAnggota())
+                    <div class="font-bold text-emerald-700">Anggota</div>
+                    <div class="text-[11px] text-[#64748B]">{{ $item->kode_anggota }}</div>
+                    <form method="POST" action="{{ route('koperasi.anggota.batalkan-verifikasi', $item) }}" onsubmit="return confirm('Ubah status menjadi Umum?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="text-[11px] text-rose-600 underline">Jadikan Umum</button>
+                    </form>
+                @else
+                    <div class="font-bold text-amber-700">Umum</div>
+                    <form method="POST" action="{{ route('koperasi.anggota.verifikasi', $item) }}" onsubmit="return confirm('Verifikasi sebagai anggota koperasi?')">
+                        @csrf
+                        <button type="submit" class="mt-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Verifikasi anggota</button>
+                    </form>
+                @endif
+            </td>
+
             {{-- Aksi --}}
             <td class="py-4 px-4 text-center">
                 <div class="flex items-center justify-center gap-1.5">
@@ -125,7 +145,7 @@
         </tr>
     @empty
         <tr class="member-row">
-            <td colspan="6" class="py-10 px-4 text-center text-xs text-[#64748B]">
+            <td colspan="7" class="py-10 px-4 text-center text-xs text-[#64748B]">
                 Belum ada data anggota di database.
             </td>
         </tr>
@@ -187,6 +207,14 @@
                 <div>
                     <label class="block text-xs font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">Tanggal Bergabung <span class="text-rose-500">*</span></label>
                     <input type="date" name="tanggal_join" required value="{{ now()->toDateString() }}" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A] focus:outline-none focus:border-[#2563EB]">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">Status</label>
+                    <select name="jenis_keanggotaan" class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2.5 text-xs text-[#0F172A]">
+                        <option value="anggota">Anggota (terverifikasi, diberi kode unik)</option>
+                        <option value="umum">Umum</option>
+                    </select>
                 </div>
 
                 <input type="hidden" name="simpanan_pokok" value="100000">

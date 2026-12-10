@@ -102,10 +102,16 @@ class AssetManagementController extends Controller
         $selectedCategory = $forcedCategory
             ?? ($request->category ? AssetCategory::from($request->category) : null);
 
+        // Alamat lama berbentuk unit[value]=SD tetap dibuka sebagai unit=SD.
+        if (is_array($request->input('unit'))) {
+            $request->merge(['unit' => (string) data_get($request->input('unit'), 'value', '')]);
+            $request->query->set('unit', $request->input('unit'));
+        }
+
         $assets = $this->service->getAssets(
             $request->keyword, 
             $selectedCategory,
-            ($request->unit) ? AssetUnit::from($request->unit) : null,
+            AssetUnit::tryFrom((string) $request->input('unit')),
             $page, 
             $pageSize,
             $request->recorded_from,
@@ -283,6 +289,20 @@ class AssetManagementController extends Controller
                 'message' => $e->getMessage()
             ], $this->errorStatusCode($e));
         }
+    }
+
+    /**
+     * Riwayat service aset: semua laporan (termasuk yang belum disetujui) beserta fotonya.
+     */
+    public function history(string $id): View
+    {
+        $asset = \App\Models\Asset\Asset::findOrFail($id);
+        $logs = $asset->maintenanceLogs()
+            ->with('maintenanceDocumentations')
+            ->orderByDesc('date')
+            ->get();
+
+        return view('asset-management.history', compact('asset', 'logs'));
     }
 
     public function showQrCode(string $id): View

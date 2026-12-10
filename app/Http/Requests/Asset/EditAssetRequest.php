@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Asset;
 
 use App\Enums\Asset\AssetCategory;
-use App\Enums\Asset\AssetUnit;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -32,7 +31,7 @@ class EditAssetRequest extends FormRequest
             'category' => ['required', Rule::enum(AssetCategory::class)],
             'account_code' => ['required', 'unique:assets,account_code,' . $this->id],
             'asset_serial_number' => ['nullable', 'unique:assets,serial_number,' . $this->id],
-            'unit' => ['required', Rule::enum(AssetUnit::class)],
+            'unit' => ['required', Rule::exists('asset_units', 'name')],
             'location' => 'required|string',
             'purchase_year'=> ['nullable', 'string'],
             'purchase_price' => ['nullable', 'numeric', 'min:0'],

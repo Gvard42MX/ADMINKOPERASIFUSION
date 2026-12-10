@@ -801,6 +801,10 @@
     }
 </style>
 
+@if($canManageChannels)
+    @include('discussion.partials.channel-manager')
+@endif
+
 <div class="dc-wrap">
     {{-- ── SIDEBAR ── --}}
     <aside class="dc-side">
@@ -813,6 +817,11 @@
         </div>
         <div class="dc-channel-list">
             <div class="dc-channel-label">{{ __('app.discussion.channels') }}</div>
+            @if($canManageChannels)
+                <button type="button" class="btn btn-sm btn-outline-light mb-2" data-toggle="modal" data-target="#dc-channel-create">
+                    <i class="fas fa-plus"></i> Grup baru
+                </button>
+            @endif
             @foreach($channels as $channel)
                 <a href="{{ route('discussion.index', ['channel' => $channel->id]) }}"
                    class="dc-channel {{ (int) $activeChannel->id === (int) $channel->id ? 'active' : '' }}">
@@ -837,6 +846,11 @@
                 </div>
             </div>
             <div class="dc-head-r">
+                @if($canManageChannels)
+                    <button type="button" class="btn btn-sm btn-light" data-toggle="modal" data-target="#dc-channel-edit">
+                        <i class="fas fa-users-cog"></i> Atur grup
+                    </button>
+                @endif
                 <input id="dcSearch" class="dc-search" type="text" placeholder="{{ __('app.discussion.search_placeholder') }}">
                 <div class="dc-live-badge">
                     <span class="dc-live-dot"></span>

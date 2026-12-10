@@ -40,6 +40,8 @@ Route::prefix('koperasi')
                 Route::get('/download-pdf', 'downloadPdf')->middleware('check_access:koperasi_anggota.read')->name('downloadPdf');
                 Route::post('/import', 'import')->middleware('check_access:koperasi_anggota.write')->name('import');
                 Route::post('/', 'store')->middleware('check_access:koperasi_anggota.write')->name('store');
+                Route::post('/{anggota}/verifikasi', 'verifikasi')->middleware('check_access:koperasi_anggota.write')->name('verifikasi');
+                Route::delete('/{anggota}/verifikasi', 'batalkanVerifikasi')->middleware('check_access:koperasi_anggota.write')->name('batalkan-verifikasi');
                 Route::get('/{anggota}', 'show')->middleware('check_access:koperasi_anggota.read')->name('show');
                 Route::put('/{anggota}', 'update')->middleware('check_access:koperasi_anggota.write')->name('update');
                 Route::delete('/{anggota}', 'destroy')->middleware('check_access:koperasi_anggota.write')->name('destroy');

@@ -189,7 +189,7 @@ $buildingInfrastructureDetailFields = [
                             {{ __('app.asset.choose_unit') }}
                         </option>
                         @foreach(AssetUnit::cases() as $unit)
-                            <option value="{{ $unit->value }}" {{ $asset->unit === $unit ? 'selected' : '' }}>
+                            <option value="{{ $unit->value }}" {{ $asset->unit?->value === $unit->value ? 'selected' : '' }}>
                                 {{ $unit->name }}
                             </option>
                         @endforeach

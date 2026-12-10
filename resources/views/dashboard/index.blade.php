@@ -306,6 +306,11 @@
         display: block;
     }
 
+    /* Grafik pengganti kotak angka dibuat lebih tinggi agar terbaca. */
+    .dash-chart-card canvas.chart-tall {
+        height: 220px !important;
+    }
+
     /* Card accent bar */
     .accent-income::before   { background: linear-gradient(90deg, var(--blue-primary), var(--accent-cyan)); }
     .accent-expense::before  { background: linear-gradient(90deg, var(--accent-red), var(--accent-amber)); }
@@ -1158,84 +1163,50 @@
     {{ __('app.dashboard.asset_stats') }}
 </div>
 
+<div class="small text-muted mb-2">Grafik dan angka diperbarui otomatis. Terakhir: <span id="dashboard-live-time">{{ now('Asia/Jakarta')->format('H:i:s') }}</span> WIB</div>
 <div class="row">
-    @foreach($assetStatisticsByUnit as $stat)
-        @php
-            $unitValue = $stat->unit;
-            $unitLabel = $unitValue ?? __('app.dashboard.unassigned');
-        @endphp
-
-        <div class="col-lg-4 col-md-6 col-sm-12 mb-3">
-            <div class="saldo-card h-100">
-                <div>
-                    <div class="saldo-icon">
-                        <i class="fas fa-box"></i>
-                    </div>
-
-                    <div class="saldo-label">
-                        {{ $unitLabel }}
-                    </div>
-
-                    <div class="saldo-value">
-                        {{ $stat->total_assets }}
-                    </div>
-
-                    <div class="saldo-meta">
-                        {{ __('app.dashboard.total_assets') }}
-                    </div>
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-box"></i></span>
+                        Aset per Unit
+                    </h3>
+                    <span class="open-badge">Live</span>
                 </div>
-
-                <div class="saldo-footer">
-                    @if($unitValue)
-                        <a href="{{ route('asset-management.index', ['unit' => $unitValue]) }}">
-                            {{ __('app.dashboard.view_assets') }} <i class="fas fa-arrow-right"></i>
-                        </a>
-                    @else
-                        <a href="{{ route('asset-management.index') }}">
-                            {{ __('app.dashboard.view_assets') }} <i class="fas fa-arrow-right"></i>
-                        </a>
-                    @endif
+                <div class="chart-card-body">
+                    <canvas id="chart-asset-unit" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Klik batang untuk melihat asetnya
                 </div>
             </div>
         </div>
-    @endforeach
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-tools"></i></span>
+                        Service Aset (6 bulan)
+                    </h3>
+                    <span class="open-badge">Live</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-maintenance" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Semua laporan service dan yang sudah disetujui
+                </div>
+            </div>
+        </div>
 </div>
 
 @if($showKoperasiWidgets ?? false)
-    @php
-        $kop = $koperasiSummary ?? [];
-        $rp = fn ($v) => 'Rp ' . number_format((float) $v, 0, ',', '.');
-        $kopCards = [
-            ['key' => 'jumlah_anggota', 'icon' => 'fa-users', 'label' => 'Anggota Koperasi', 'value' => number_format((int) ($kop['jumlah_anggota'] ?? 0), 0, ',', '.'), 'meta' => 'Total anggota terdaftar', 'route' => 'koperasi.anggota.index', 'link' => 'Kelola anggota'],
-            ['key' => 'total_simpanan', 'icon' => 'fa-piggy-bank', 'label' => 'Total Simpanan', 'value' => $rp($kop['total_simpanan'] ?? 0), 'meta' => 'Pokok ' . $rp($kop['simpanan_pokok'] ?? 0) . ' · Wajib ' . $rp($kop['simpanan_wajib'] ?? 0) . ' · Sukarela ' . $rp($kop['simpanan_sukarela'] ?? 0), 'route' => 'koperasi.simpanan.index', 'link' => 'Lihat simpanan'],
-            ['key' => 'pinjaman_berjalan_sisa', 'icon' => 'fa-hand-holding-usd', 'label' => 'Piutang Pinjaman Berjalan', 'value' => $rp($kop['pinjaman_berjalan_sisa'] ?? 0), 'meta' => number_format((int) ($kop['pinjaman_berjalan_jumlah'] ?? 0)) . ' pinjaman aktif · terbayar ' . $rp($kop['pinjaman_terbayar'] ?? 0), 'route' => 'koperasi.pinjaman.index', 'link' => 'Lihat pinjaman'],
-            ['key' => 'pinjaman_menunggak_sisa', 'icon' => 'fa-exclamation-triangle', 'label' => 'Pinjaman Menunggak', 'value' => $rp($kop['pinjaman_menunggak_sisa'] ?? 0), 'meta' => number_format((int) ($kop['pinjaman_menunggak_jumlah'] ?? 0)) . ' pinjaman · denda ' . $rp($kop['total_denda'] ?? 0), 'route' => 'koperasi.pelunasan.index', 'link' => 'Tindak lanjut'],
-            ['key' => 'kas_usaha_saldo', 'icon' => 'fa-cash-register', 'label' => 'Saldo Kas Usaha', 'value' => $rp($kop['kas_usaha_saldo'] ?? 0), 'meta' => 'Masuk ' . $rp($kop['kas_usaha_masuk'] ?? 0) . ' · Keluar ' . $rp($kop['kas_usaha_keluar'] ?? 0), 'route' => 'koperasi.kas-usaha.index', 'link' => 'Lihat kas usaha'],
-            ['key' => 'pengajuan_menunggu', 'icon' => 'fa-inbox', 'label' => 'Menunggu Persetujuan', 'value' => number_format((int) ($kop['pengajuan_menunggu'] ?? 0)) . ' pinjaman', 'meta' => number_format((int) ($kop['verifikasi_menunggu'] ?? 0)) . ' verifikasi anggota menunggu', 'route' => 'koperasi.verifikasi.index', 'link' => 'Proses sekarang'],
-        ];
-    @endphp
     <div class="section-label" id="dashboard-koperasi">
         <i class="fas fa-handshake" style="color:var(--blue-primary);font-size:.7rem;"></i>
         Unit Bisnis Koperasi
-    </div>
-    <div class="row">
-        @foreach($kopCards as $card)
-            <div class="col-lg-4 col-md-6 col-sm-12 mb-3">
-                <div class="saldo-card h-100">
-                    <div>
-                        <div class="saldo-icon"><i class="fas {{ $card['icon'] }}"></i></div>
-                        <div class="saldo-label">{{ $card['label'] }}</div>
-                        <div class="saldo-value" data-koperasi-value="{{ $card['key'] }}">{{ $card['value'] }}</div>
-                        <div class="saldo-meta">{{ $card['meta'] }}</div>
-                    </div>
-                    <div class="saldo-footer">
-                        @if(\Illuminate\Support\Facades\Route::has($card['route']))
-                            <a href="{{ route($card['route']) }}">{{ $card['link'] }} <i class="fas fa-arrow-right"></i></a>
-                        @endif
-                    </div>
-                </div>
-            </div>
-        @endforeach
     </div>
     <div class="row">
         <div class="col-12 mb-3">
@@ -1248,11 +1219,85 @@
                     <span class="open-badge"><i class="fas fa-external-link-alt" style="font-size:.6rem;"></i> Dashboard Koperasi</span>
                 </div>
                 <div class="chart-card-body">
-                    <canvas id="chart-koperasi"></canvas>
+                    <canvas id="chart-koperasi" class="chart-tall"></canvas>
                 </div>
                 <div class="chart-card-footer">
                     <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
                     Masuk = setoran simpanan · Keluar = penarikan simpanan + pinjaman disalurkan
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income dashboard-chart-card" data-href="{{ route('koperasi.pinjaman.index') }}">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-piggy-bank"></i></span>
+                        Simpanan dan Pinjaman
+                    </h3>
+                    <span class="open-badge">Live</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-koperasi-posisi" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Simpanan dan pinjaman yang sedang berjalan
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income dashboard-chart-card" data-href="{{ route('koperasi.anggota.index') }}">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-users"></i></span>
+                        Anggota dan Umum
+                    </h3>
+                    <span class="open-badge">Live</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-koperasi-anggota" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Status verifikasi di data anggota
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income dashboard-chart-card" data-href="{{ route('koperasi.kas-usaha.index') }}">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-cash-register"></i></span>
+                        Kas Usaha
+                    </h3>
+                    <span class="open-badge">Live</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-koperasi-kas" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Uang masuk, keluar, dan saldo
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6 col-sm-12 mb-3">
+            <div class="dash-chart-card accent-income dashboard-chart-card" data-href="{{ route('koperasi.verifikasi.index') }}">
+                <div class="chart-card-header">
+                    <h3 class="chart-card-title">
+                        <span class="title-icon icon-income"><i class="fas fa-inbox"></i></span>
+                        Menunggu Diproses
+                    </h3>
+                    <span class="open-badge">Live</span>
+                </div>
+                <div class="chart-card-body">
+                    <canvas id="chart-koperasi-menunggu" class="chart-tall"></canvas>
+                </div>
+                <div class="chart-card-footer">
+                    <i class="fas fa-info-circle" style="font-size:.7rem;"></i>
+                    Pengajuan pinjaman dan berkas verifikasi
                 </div>
             </div>
         </div>
@@ -1312,9 +1357,10 @@
         const maintenanceRecipientRoutes = isSuperAdmin ? {
             index: @json(route('dashboard.maintenance-notification-recipients.index')),
             store: @json(route('dashboard.maintenance-notification-recipients.store')),
+            master: @json(route('dashboard.maintenance-notification-recipients.master')),
             destroy: @json(route('dashboard.maintenance-notification-recipients.destroy', ['recipient' => '__RECIPIENT__']))
         } : null;
-        const refreshIntervalMs = 60000;
+        const refreshIntervalMs = 15000;
         let isRefreshing = false;
         let maintenanceNotificationRecipients = @json($maintenanceNotificationRecipients ?? null);
         const appLocale = @json(app()->getLocale());
@@ -1545,6 +1591,10 @@
                                     <div class="maintenance-modal-master-label">${dashboardText.masterEmail}</div>
                                     <div class="maintenance-modal-master-email">${escapeHtml(config.master || '-')}</div>
                                     <div class="maintenance-modal-master-note">${dashboardText.masterEmailAutoNote}</div>
+                                    <form id="maintenance-master-form" class="d-flex mt-2" style="gap:.5rem;">
+                                        <input type="email" name="email" class="form-control" value="${escapeHtml(config.master || '')}" aria-label="${dashboardText.masterEmail}" required>
+                                        <button type="submit" class="btn btn-primary text-nowrap">Ganti email</button>
+                                    </form>
                                 </div>
 
                                 <form id="maintenance-recipient-form">
@@ -1787,19 +1837,6 @@
 
         function applyKoperasiData(payload) {
             if (!showKoperasiWidgets || !payload) return;
-            const summary = payload.koperasiSummary || {};
-            const rupiahKeys = ['total_simpanan', 'pinjaman_berjalan_sisa', 'pinjaman_menunggak_sisa', 'kas_usaha_saldo'];
-            document.querySelectorAll('[data-koperasi-value]').forEach((el) => {
-                const key = el.getAttribute('data-koperasi-value');
-                if (!(key in summary)) return;
-                if (rupiahKeys.includes(key)) {
-                    el.textContent = 'Rp ' + numberFormatter.format(summary[key] || 0);
-                } else if (key === 'pengajuan_menunggu') {
-                    el.textContent = numberFormatter.format(summary[key] || 0) + ' pinjaman';
-                } else {
-                    el.textContent = numberFormatter.format(summary[key] || 0);
-                }
-            });
             if (koperasiChart && payload.koperasiChart) {
                 koperasiChart.data.labels = payload.koperasiChart.labels || [];
                 koperasiChart.data.datasets[0].data = payload.koperasiChart.pemasukan || [];
@@ -1810,6 +1847,15 @@
         }
 
         function refreshChartTheme() {
+            if (memberChart) {
+                memberChart.options.legend = createLegend(true);
+                memberChart.update();
+            }
+            [[assetChart, false, false], [maintenanceChart, false, true], [positionChart, true, false], [cashChart, true, false], [waitingChart, false, false]].forEach(([chart, currency, legend]) => {
+                if (!chart) return;
+                chart.options = Object.assign(chart.options, barOptions(currency, legend));
+                chart.update();
+            });
             if (incomeChart) {
                 incomeChart.options.legend = createLegend(false);
                 incomeChart.options.scales = createScales({ currency: true });
@@ -1825,6 +1871,128 @@
                 koperasiChart.options.legend = createLegend(true);
                 koperasiChart.options.scales = createScales({ currency: true });
                 koperasiChart.update();
+            }
+        }
+
+        const barOptions = (currency, legend) => {
+            const scales = createScales({ currency: currency });
+            scales.xAxes[0].ticks.autoSkip = false;
+            delete scales.xAxes[0].ticks.maxTicksLimit;
+            scales.yAxes[0].ticks.beginAtZero = true;
+            scales.yAxes[0].ticks.precision = 0;
+
+            return { maintainAspectRatio: false, responsive: true, legend: createLegend(legend), scales: scales, layout: { padding: { top: 18 } } };
+        };
+
+        // Menuliskan angka di atas tiap batang supaya nilainya terbaca tanpa diarahkan kursor.
+        const valueLabels = (currency) => ({
+            afterDatasetsDraw: (chart) => {
+                const ctx = chart.ctx;
+                ctx.save();
+                ctx.font = '600 11px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'bottom';
+                ctx.fillStyle = getActiveThemePalette().tick;
+                chart.data.datasets.forEach((dataset, datasetIndex) => {
+                    chart.getDatasetMeta(datasetIndex).data.forEach((bar, index) => {
+                        const value = Number(dataset.data[index] || 0);
+                        ctx.fillText((currency ? 'Rp ' : '') + numberFormatter.format(value), bar._model.x, bar._model.y - 3);
+                    });
+                });
+                ctx.restore();
+            }
+        });
+
+        function makeBarChart(id, labels, datasets, currency) {
+            const canvas = document.getElementById(id);
+            if (!canvas) return null;
+
+            return new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: { labels: labels, datasets: datasets },
+                options: barOptions(currency, datasets.length > 1),
+                plugins: [valueLabels(currency)]
+            });
+        }
+
+        const koperasiPosition = (summary) => [
+            'simpanan_pokok', 'simpanan_wajib', 'simpanan_sukarela', 'pinjaman_berjalan_sisa', 'pinjaman_menunggak_sisa'
+        ].map((key) => Number((summary || {})[key] || 0));
+
+        const assetChart = makeBarChart('chart-asset-unit', @json($assetChart['labels']), [
+            { label: 'Aset', data: @json($assetChart['values']), backgroundColor: '#2563eb' }
+        ], false);
+
+        const maintenanceChart = makeBarChart('chart-maintenance', @json($maintenanceChart['labels']), [
+            { label: 'Semua laporan', data: @json($maintenanceChart['total']), backgroundColor: '#2563eb' },
+            { label: 'Disetujui', data: @json($maintenanceChart['approved']), backgroundColor: '#16a34a' }
+        ], false);
+
+        const positionChart = makeBarChart('chart-koperasi-posisi',
+            ['Pokok', 'Wajib', 'Sukarela', 'Piutang berjalan', 'Menunggak'], [
+                { label: 'Rupiah', data: koperasiPosition(@json($koperasiSummary ?? [])), backgroundColor: ['#2563eb', '#0ea5e9', '#14b8a6', '#f59e0b', '#ef4444'] }
+            ], true);
+
+        // Klik batang unit membuka daftar aset unit tersebut.
+        if (assetChart) {
+            assetChart.options.onClick = (event) => {
+                const bar = assetChart.getElementAtEvent(event)[0];
+                if (bar) {
+                    window.location.href = @json(route('asset-management.index')) + '?unit=' + encodeURIComponent(assetChart.data.labels[bar._index]);
+                }
+            };
+        }
+
+        const cashValues = (summary) => ['kas_usaha_masuk', 'kas_usaha_keluar', 'kas_usaha_saldo'].map((key) => Number((summary || {})[key] || 0));
+        const waitingValues = (summary) => ['pengajuan_menunggu', 'verifikasi_menunggu'].map((key) => Number((summary || {})[key] || 0));
+        const memberValues = (summary) => ['jumlah_terverifikasi', 'jumlah_umum'].map((key) => Number((summary || {})[key] || 0));
+        const memberLabels = (values) => ['Anggota (' + values[0] + ')', 'Umum (' + values[1] + ')'];
+
+        const cashChart = makeBarChart('chart-koperasi-kas', ['Masuk', 'Keluar', 'Saldo'], [
+            { label: 'Rupiah', data: cashValues(@json($koperasiSummary ?? [])), backgroundColor: ['#16a34a', '#ef4444', '#2563eb'] }
+        ], true);
+
+        const waitingChart = makeBarChart('chart-koperasi-menunggu', ['Pengajuan pinjaman', 'Berkas verifikasi'], [
+            { label: 'Jumlah', data: waitingValues(@json($koperasiSummary ?? [])), backgroundColor: ['#f59e0b', '#0ea5e9'] }
+        ], false);
+
+        let memberChart = null;
+        const memberCanvas = document.getElementById('chart-koperasi-anggota');
+        if (memberCanvas) {
+            const values = memberValues(@json($koperasiSummary ?? []));
+            memberChart = new Chart(memberCanvas.getContext('2d'), {
+                type: 'doughnut',
+                data: { labels: memberLabels(values), datasets: [{ data: values, backgroundColor: ['#16a34a', '#f59e0b'], borderWidth: 0 }] },
+                options: { maintainAspectRatio: false, responsive: true, legend: createLegend(true) }
+            });
+        }
+
+        function applyLiveCharts(payload) {
+            if (assetChart && payload.assetChart) {
+                assetChart.data.labels = payload.assetChart.labels;
+                assetChart.data.datasets[0].data = payload.assetChart.values;
+                assetChart.update();
+            }
+
+            if (maintenanceChart && payload.maintenanceChart) {
+                maintenanceChart.data.labels = payload.maintenanceChart.labels;
+                maintenanceChart.data.datasets[0].data = payload.maintenanceChart.total;
+                maintenanceChart.data.datasets[1].data = payload.maintenanceChart.approved;
+                maintenanceChart.update();
+            }
+
+            if (payload.koperasiSummary) {
+                [[positionChart, koperasiPosition], [cashChart, cashValues], [waitingChart, waitingValues], [memberChart, memberValues]].forEach(([chart, values]) => {
+                    if (!chart) return;
+                    chart.data.datasets[0].data = values(payload.koperasiSummary);
+                    if (chart === memberChart) chart.data.labels = memberLabels(chart.data.datasets[0].data);
+                    chart.update();
+                });
+            }
+
+            const time = document.getElementById('dashboard-live-time');
+            if (time) {
+                time.textContent = new Date().toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour12: false }).replace(/\./g, ':');
             }
         }
 
@@ -1855,6 +2023,7 @@
                 updateMaintenanceRecipientSummary(payload.maintenanceNotificationRecipients);
             }
             applyKoperasiData(payload);
+            applyLiveCharts(payload);
         }
 
         async function refreshDashboardData() {
@@ -1898,6 +2067,30 @@
                     }
                 } catch (error) {
                     Notification.warning(dashboardText.maintenanceEmailLoadWarning);
+                } finally {
+                    Loading.hide();
+                }
+            });
+
+            $(document).on('submit', '#maintenance-master-form', async function (event) {
+                event.preventDefault();
+
+                const form = event.currentTarget;
+                if (!form.checkValidity()) {
+                    form.reportValidity();
+                    return;
+                }
+
+                Loading.show();
+
+                try {
+                    const response = await Http.post(maintenanceRecipientRoutes.master, new FormData(form));
+
+                    updateMaintenanceRecipientSummary(response?.data ?? null);
+                    showMaintenanceRecipientManager('manage');
+                    Notification.success(response?.message);
+                } catch (error) {
+                    Notification.error(error);
                 } finally {
                     Loading.hide();
                 }

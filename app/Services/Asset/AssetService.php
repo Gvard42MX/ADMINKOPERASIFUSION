@@ -1445,16 +1445,20 @@ class AssetService
     {
         $normalizedTitle = strtoupper($sheetTitle);
 
+        if ($unit = AssetUnit::findInText($sheetTitle)) {
+            return $unit;
+        }
+
         if (preg_match('/\bTK\b|TKIA/', $normalizedTitle) === 1) {
-            return AssetUnit::TK;
+            return AssetUnit::from('TK');
         }
 
         if (preg_match('/\bSD\b|SDIA/', $normalizedTitle) === 1) {
-            return AssetUnit::SD;
+            return AssetUnit::from('SD');
         }
 
         if (str_contains($normalizedTitle, 'YPIK') || str_contains($normalizedTitle, 'SEKRETARIAT')) {
-            return AssetUnit::YAYASAN;
+            return AssetUnit::from('Yayasan');
         }
 
         return null;
@@ -1468,12 +1472,16 @@ class AssetService
 
         $normalized = strtoupper(trim((string) $value));
 
+        if ($unit = AssetUnit::tryFrom((string) $value) ?? AssetUnit::findInText((string) $value)) {
+            return $unit;
+        }
+
         if (preg_match('/\bTK\b|TKIA/', $normalized) === 1) {
-            return AssetUnit::TK;
+            return AssetUnit::from('TK');
         }
 
         if (preg_match('/\bSD\b|SDIA/', $normalized) === 1) {
-            return AssetUnit::SD;
+            return AssetUnit::from('SD');
         }
 
         if (
@@ -1482,7 +1490,7 @@ class AssetService
             || str_contains($normalized, 'SEKRETARIAT')
             || str_contains($normalized, 'PAM JAYA')
         ) {
-            return AssetUnit::YAYASAN;
+            return AssetUnit::from('Yayasan');
         }
 
         return AssetUnit::tryFrom((string) $value);
@@ -2305,7 +2313,7 @@ class AssetService
 
         if($unit)
         {
-            $query->where('unit', $unit);
+            $query->where('unit', $unit->value);
         }
 
         if (filled($importFile)) {

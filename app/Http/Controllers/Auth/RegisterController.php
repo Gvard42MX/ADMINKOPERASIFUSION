@@ -42,7 +42,7 @@ class RegisterController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')->ignore($pendingUser?->id)],
             'alamat' => 'required|string|min:10|max:500',
             'no_hp' => 'required|numeric|digits_between:9,15',
-            'password' => 'required|string|min:8',
+            'password' => ['required', 'string', 'min:8', Rule::notIn(\App\Support\DefaultPassword::all())],
             'captcha' => 'required|string',
         ], [
             'nama_lengkap.required' => 'Nama lengkap wajib diisi.',
@@ -60,6 +60,7 @@ class RegisterController extends Controller
             'no_hp.numeric' => 'Nomor handphone harus berupa angka.',
             'no_hp.digits_between' => 'Nomor handphone harus terdiri dari 9 sampai 15 digit.',
             'password.required' => 'Kata sandi wajib diisi.',
+            'password.not_in' => 'Kata sandi ini terlalu umum, pilih yang lain.',
             'password.min' => 'Kata sandi minimal harus 8 karakter.',
             'captcha.required' => 'Kode captcha verifikasi wajib diisi.',
         ]);
@@ -211,6 +212,8 @@ class RegisterController extends Controller
                     AnggotaKoperasi::create([
                         'user_id' => $user->id,
                         'id_anggota' => $idAnggota,
+                        // Pendaftar mandiri berstatus Umum sampai diverifikasi admin koperasi.
+                        'jenis_keanggotaan' => AnggotaKoperasi::JENIS_UMUM,
                         'nama' => $user->nama_lengkap,
                         'nik' => $user->nik,
                         'no_hp' => $user->no_hp,

@@ -115,7 +115,7 @@ class MemberPortalController extends Controller
             $data['nama_penyedia_pencairan'] = BankPencairan::normalize($data['nama_penyedia_pencairan']);
         }
 
-        $limit = PengaturanBunga::limitUntuk('Pegawai');
+        $limit = PengaturanBunga::limitUntuk($anggota->kategoriBunga());
         if ($limit > 0 && (int) $data['nominal_pinjaman'] > $limit) {
             return redirect()->back()->withInput()
                 ->with('error', 'Nominal pinjaman melebihi limit. Maksimal Rp' . number_format($limit, 0, ',', '.') . ' untuk kategori Anda.');
@@ -126,6 +126,7 @@ class MemberPortalController extends Controller
             'nominal_pinjaman' => $data['nominal_pinjaman'],
             'tenor' => $data['tenor'],
             'jumlah_cicilan_dibayar' => 0,
+            'kategori_debitur' => $anggota->kategoriBunga(),
             'sisa_pinjaman' => $data['nominal_pinjaman'],
             'tanggal_pengajuan' => now()->toDateString(),
             'status' => 'Pengajuan',

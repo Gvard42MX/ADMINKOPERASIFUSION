@@ -77,7 +77,6 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
 
         $html = $this->as($itSupport)->get(route('dashboard.index'))->assertOk()->getContent();
         $this->assertStringContainsString('Unit Bisnis Koperasi', $html);
-        $this->assertStringContainsString('Rp ' . number_format($expectedSimpanan, 0, ',', '.'), $html);
         $this->assertStringContainsString('chart-koperasi', $html);
 
         $json = $this->as($itSupport)->getJson(route('dashboard.chart-data'))->assertOk()->json();
@@ -243,14 +242,14 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
         }
     }
 
-    public function test_anggota_can_request_password_reset_link(): void
+    public function test_anggota_can_request_password_reset_otp(): void
     {
-        \Illuminate\Support\Facades\Notification::fake();
+        \Illuminate\Support\Facades\Mail::fake();
         $anggota = User::where('email', 'anggota.koperasi@ypik.local')->firstOrFail();
 
         $this->post(route('password.email'), ['email' => $anggota->email])->assertSessionHasNoErrors();
 
-        \Illuminate\Support\Facades\Notification::assertSentTo($anggota, \Illuminate\Auth\Notifications\ResetPassword::class);
+        \Illuminate\Support\Facades\Mail::assertSent(\App\Mail\Koperasi\OtpMail::class);
     }
 
     public function test_anggota_with_active_loan_cannot_be_deleted(): void

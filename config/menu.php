@@ -37,6 +37,9 @@ return array_map($withFallbackLabel, [
         'icon'  => 'fas fa-comments',
         'route' => 'discussion.index',
         'roles' => [
+            UserRole::ADMIN_KOPERASI->value,
+            UserRole::ADMIN_PELUNASAN->value,
+            UserRole::PENGAWAS_KOPERASI->value,
             UserRole::USER->value,
             UserRole::ADMIN->value,
             UserRole::IT_SUPPORT->value,

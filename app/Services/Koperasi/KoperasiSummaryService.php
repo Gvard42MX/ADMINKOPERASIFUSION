@@ -47,6 +47,8 @@ class KoperasiSummaryService
 
         return [
             'jumlah_anggota' => AnggotaKoperasi::count(),
+            'jumlah_terverifikasi' => AnggotaKoperasi::where('jenis_keanggotaan', AnggotaKoperasi::JENIS_ANGGOTA)->count(),
+            'jumlah_umum' => AnggotaKoperasi::where('jenis_keanggotaan', AnggotaKoperasi::JENIS_UMUM)->count(),
             'simpanan_pokok' => $totalPokok,
             'simpanan_wajib' => $totalWajib,
             'simpanan_sukarela' => $totalSukarela,

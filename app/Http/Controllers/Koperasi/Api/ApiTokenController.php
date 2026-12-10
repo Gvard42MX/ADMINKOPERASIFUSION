@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Koperasi\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Koperasi\ApiAccessToken;
 use App\Models\User;
+use App\Support\DefaultPassword;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -23,6 +24,10 @@ class ApiTokenController extends Controller
 
         if (!$user || !$user->email_verified_at || !Hash::check($data['password'], $user->password)) {
             return response()->json(['message' => 'Kredensial tidak valid.'], 422);
+        }
+
+        if (DefaultPassword::blocksLogin($data['password'])) {
+            return response()->json(['message' => 'Password bawaan harus diganti dulu lewat Lupa Password.'], 422);
         }
 
         $plain = Str::random(64);

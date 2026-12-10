@@ -61,6 +61,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Detail error tidak boleh tampil di server live, sekalipun APP_DEBUG keliru diisi true.
+        if ($this->app->environment('production')) {
+            config(['app.debug' => false]);
+        }
+
         Paginator::useBootstrapFive();
 
         RateLimiter::for('blast-email', function () {

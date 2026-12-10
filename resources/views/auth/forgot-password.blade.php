@@ -26,7 +26,7 @@
     <main class="fp-card">
         <span class="fp-icon"><i class="fas fa-envelope"></i></span>
         <h1 class="fp-title">Lupa Password</h1>
-        <p class="fp-sub">Masukkan email akun. Sistem akan mengirim link reset password menggunakan email SMTP default.</p>
+        <p class="fp-sub">Masukkan email akun. Kami akan mengirim kode OTP yang harus diverifikasi sebelum password bisa diganti.</p>
 
         @if(session('success'))
             <div class="alert alert-success">{{ session('success') }}</div>
@@ -36,11 +36,11 @@
             @csrf
             <div class="form-group">
                 <label>Email</label>
-                <input type="email" name="email" value="{{ old('email') }}" class="form-control @error('email') is-invalid @enderror" autocomplete="email" required autofocus>
+                <input type="email" name="email" value="{{ old('email', is_string(request('email')) ? request('email') : '') }}" class="form-control @error('email') is-invalid @enderror" autocomplete="email" required autofocus>
                 @error('email')<span class="invalid-feedback">{{ $message }}</span>@enderror
             </div>
             <button type="submit" class="btn btn-primary btn-block">
-                <i class="fas fa-paper-plane"></i> Kirim Link Reset
+                <i class="fas fa-paper-plane"></i> Kirim Kode OTP
             </button>
         </form>
 

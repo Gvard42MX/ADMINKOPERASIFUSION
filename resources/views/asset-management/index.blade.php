@@ -491,6 +491,10 @@ $formatSheetCell = match (true) {
 @section('section_name', $assetPageTitle)
 
 @section('content')
+    @php($canManageAssetUnits = in_array(auth()->user()?->role, [\App\Enums\User\UserRole::IT_SUPPORT->value, \App\Enums\User\UserRole::SYSTEM_MANAGEMENT->value], true))
+    @if($canManageAssetUnits)
+        @include('asset-management.partials.unit-manager')
+    @endif
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
 <style>
     .asset-dashboard {
@@ -1018,6 +1022,12 @@ $formatSheetCell = match (true) {
                     @endif
 
                     <a id="download-qr-anchor" href="#" class="d-none"></a>
+                    @if($canManageAssetUnits)
+                        <button type="button" class="asset-hero-btn" data-toggle="modal" data-target="#asset-unit-modal">
+                            <i class="fas fa-building"></i>
+                            <span>Unit Bisnis</span>
+                        </button>
+                    @endif
                     <button id="download-qr-code-button" type="button" class="asset-hero-btn">
                         <i class="fas fa-qrcode"></i>
                         <span>{{ __('app.asset.download_all_qr') }}</span>
@@ -1134,6 +1144,18 @@ $formatSheetCell = match (true) {
                     </div>
 
                     <div class="asset-toolbar-actions">
+                        @if(!$isAssetMasterPage && $canAssetCreate)
+                            <a href="{{ route('asset-management.register-form', $selectedCategory ? ['category' => $selectedCategory->value] : []) }}" class="asset-inline-btn">
+                                <i class="fas fa-plus-circle"></i>
+                                <span>{{ __('app.asset.add_new') }}</span>
+                            </a>
+                        @endif
+                        @if($canManageAssetUnits)
+                            <button type="button" class="asset-inline-btn" data-toggle="modal" data-target="#asset-unit-modal">
+                                <i class="fas fa-building"></i>
+                                <span>Unit Bisnis</span>
+                            </button>
+                        @endif
                         @if(!$isAssetMasterPage && $canAssetCreate)
                             @foreach($templateConfigs as $templateConfig)
                                 <button
@@ -1328,6 +1350,9 @@ $formatSheetCell = match (true) {
                                             <a href="{{ \App\Support\AssetPublicUrl::detailUrl((string) $asset->id) }}" target="_blank" class="app-icon-btn is-info" title="{{ __('app.asset.view_detail') }}" aria-label="{{ __('app.asset.view_detail') }}">
                                                 <i class="fas fa-eye"></i>
                                             </a>
+                                            <a href="{{ route('asset-management.history', $asset->id) }}" class="app-icon-btn is-info" title="Riwayat service dan foto" aria-label="Riwayat service dan foto">
+                                                <i class="fas fa-history"></i>
+                                            </a>
                                             @if($canAssetUpdate)
                                                 <a href="{{ route('asset-management.edit-form', $asset->id) }}" class="app-icon-btn is-warning" title="{{ __('app.asset.edit_asset') }}" aria-label="{{ __('app.asset.edit_asset') }}">
                                                     <i class="fas fa-edit"></i>
@@ -1393,6 +1418,9 @@ $formatSheetCell = match (true) {
                                         <div class="app-table-actions">
                                             <a href="{{ \App\Support\AssetPublicUrl::detailUrl((string) $asset->id) }}" target="_blank" class="app-icon-btn is-info" title="{{ __('app.asset.view_detail') }}" aria-label="{{ __('app.asset.view_detail') }}">
                                                 <i class="fas fa-eye"></i>
+                                            </a>
+                                            <a href="{{ route('asset-management.history', $asset->id) }}" class="app-icon-btn is-info" title="Riwayat service dan foto" aria-label="Riwayat service dan foto">
+                                                <i class="fas fa-history"></i>
                                             </a>
                                             @if($canAssetUpdate)
                                                 <a href="{{ route('asset-management.edit-form', $asset->id) }}" class="app-icon-btn is-warning" title="{{ __('app.asset.edit_asset') }}" aria-label="{{ __('app.asset.edit_asset') }}">

@@ -63,6 +63,14 @@ class SystemManagementController extends Controller
                 ->withInput($request->only('email'));
         }
 
+        if (\App\Support\DefaultPassword::blocksLogin($credentials['password'])) {
+            Auth::logout();
+
+            return back()
+                ->with('auth_failed', 'Akun ini masih memakai password bawaan. Ganti dulu lewat "Kirim OTP" di bawah.')
+                ->withInput($request->only('email'));
+        }
+
         $request->session()->regenerate();
 
         if (Schema::hasTable('login_histories')) {
@@ -227,14 +235,16 @@ class SystemManagementController extends Controller
         }
 
         $validated = $request->validate([
-            'password' => ['required', 'string', 'min:12'],
+            'password' => ['required', 'string', 'min:12', \Illuminate\Validation\Rule::notIn(\App\Support\DefaultPassword::all())],
         ], [
             'password.min' => 'Password minimal :min karakter untuk aksi Sistem Management.',
+            'password.not_in' => 'Password bawaan tidak boleh dipakai.',
         ]);
 
         $user->forceFill([
             'password' => Hash::make((string) $validated['password']),
         ])->save();
+        $user->revokeTokens();
 
         return back()->with('success', 'Password ' . $user->email . ' berhasil direset.');
     }

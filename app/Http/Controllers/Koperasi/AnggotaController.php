@@ -35,6 +35,7 @@ class AnggotaController extends Controller
             'no_hp' => 'required|string|max:20',
             'tanggal_join' => 'required|date',
             'simpanan_pokok' => 'nullable|integer|min:0',
+            'jenis_keanggotaan' => 'nullable|in:anggota,umum',
         ], [
             'id_anggota.required' => 'ID Anggota wajib diisi.',
             'id_anggota.unique' => 'ID Anggota ini sudah terdaftar.',
@@ -60,6 +61,11 @@ class AnggotaController extends Controller
                 'simpanan_sukarela' => 0,
                 'total_saldo' => $pokok,
             ]);
+
+            // Data yang diinput admin langsung dianggap terverifikasi, kecuali dipilih "Umum".
+            if (($data['jenis_keanggotaan'] ?? AnggotaKoperasi::JENIS_ANGGOTA) === AnggotaKoperasi::JENIS_ANGGOTA) {
+                $member->verifikasi((string) auth()->id());
+            }
 
             if ($pokok > 0) {
                 TransaksiSimpanan::create([
@@ -131,6 +137,24 @@ class AnggotaController extends Controller
         AuditService::catat('ubah_anggota', $anggota->fresh(), $before, $anggota->fresh()->toArray(), 'Memperbarui data anggota ' . $anggota->nama . '.');
 
         return redirect()->route('koperasi.anggota.index')->with('success', 'Data anggota berhasil diperbarui.');
+    }
+
+    public function verifikasi(AnggotaKoperasi $anggota)
+    {
+        $before = $anggota->toArray();
+        $anggota->verifikasi((string) auth()->id());
+        AuditService::catat('verifikasi_anggota', $anggota, $before, $anggota->toArray(), 'Memverifikasi ' . $anggota->nama . ' sebagai anggota (' . $anggota->kode_anggota . ').');
+
+        return back()->with('success', $anggota->nama . ' diverifikasi sebagai anggota dengan kode ' . $anggota->kode_anggota . '.');
+    }
+
+    public function batalkanVerifikasi(AnggotaKoperasi $anggota)
+    {
+        $before = $anggota->toArray();
+        $anggota->batalkanVerifikasi();
+        AuditService::catat('batal_verifikasi_anggota', $anggota, $before, $anggota->toArray(), 'Mengubah ' . $anggota->nama . ' menjadi umum.');
+
+        return back()->with('success', $anggota->nama . ' sekarang berstatus Umum.');
     }
 
     public function print()
