@@ -9,12 +9,13 @@ use App\Models\User;
 
 class PinjamanEligibilityService
 {
-    public static function utangAktif(int $anggotaId): ?Pinjaman
+    public static function utangAktif(int $anggotaId, ?int $excludePinjamanId = null): ?Pinjaman
     {
         return Pinjaman::where('anggota_id', $anggotaId)
+            ->when($excludePinjamanId !== null, fn ($q) => $q->where('id', '!=', $excludePinjamanId))
             ->where('sisa_pinjaman', '>', 0)
             ->where(function ($query) {
-                $query->whereIn('status', ['Aktif', 'Menunggak'])
+                $query->whereIn('status', ['Aktif', 'Menunggak', 'Pengajuan'])
                     ->orWhere('status_persetujuan', 'Disetujui');
             })
             ->whereNotIn('status', ['Lunas', 'Ditolak', 'Dibatalkan'])
@@ -23,9 +24,9 @@ class PinjamanEligibilityService
             ->first();
     }
 
-    public static function memilikiUtangAktif(int $anggotaId): bool
+    public static function memilikiUtangAktif(int $anggotaId, ?int $excludePinjamanId = null): bool
     {
-        return self::utangAktif($anggotaId) !== null;
+        return self::utangAktif($anggotaId, $excludePinjamanId) !== null;
     }
 
     public static function pesanUtangAktif(): string

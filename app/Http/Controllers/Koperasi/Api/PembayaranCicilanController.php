@@ -44,6 +44,11 @@ class PembayaranCicilanController extends Controller
                 return null;
             }
 
+            if ($lockedPinjaman->jumlah_cicilan_dibayar >= $lockedPinjaman->tenor) {
+                $error = 'Seluruh tenor cicilan sudah lunas tercatat.';
+                return null;
+            }
+
             if ($data['nominal_pokok'] > $lockedPinjaman->sisa_pinjaman) {
                 $error = 'Nominal pokok melebihi sisa pinjaman.';
                 return null;
@@ -95,20 +100,25 @@ class PembayaranCicilanController extends Controller
             'bukti_bayar' => ['nullable', 'string', 'max:255'],
         ]);
 
-        $before = $pembayaran->toArray();
-        $pembayaran->update($data);
+        $updated = DB::transaction(function () use ($pembayaran, $data) {
+            $locked = PembayaranCicilan::lockForUpdate()->findOrFail($pembayaran->id);
+            $before = $locked->toArray();
+            $locked->update($data);
 
-        LedgerService::catat(
-            $pembayaran,
-            'ANGSURAN_PINJAMAN',
-            'MASUK',
-            $pembayaran->nominal_pokok + $pembayaran->denda,
-            $pembayaran->pinjaman->anggota_id,
-            $pembayaran->nomor_bukti,
-            $pembayaran->keterangan
-        );
-        AuditService::catat('ubah_pembayaran_cicilan', $pembayaran, $before, $pembayaran->fresh()->toArray());
+            LedgerService::catat(
+                $locked,
+                'ANGSURAN_PINJAMAN',
+                'MASUK',
+                $locked->nominal_pokok + $locked->denda,
+                $locked->pinjaman->anggota_id,
+                $locked->nomor_bukti,
+                $locked->keterangan
+            );
+            AuditService::catat('ubah_pembayaran_cicilan', $locked, $before, $locked->fresh()->toArray());
 
-        return response()->json(['data' => $pembayaran->fresh()]);
+            return $locked->fresh();
+        });
+
+        return response()->json(['data' => $updated]);
     }
 }

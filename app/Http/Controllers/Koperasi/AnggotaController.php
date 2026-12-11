@@ -8,6 +8,7 @@ use App\Imports\Koperasi\AnggotaImport;
 use App\Models\Koperasi\AnggotaKoperasi;
 use App\Models\Koperasi\TransaksiSimpanan;
 use App\Services\Koperasi\AuditService;
+use App\Services\Koperasi\LedgerService;
 use App\Support\Koperasi\SimplePdf;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -68,13 +69,16 @@ class AnggotaController extends Controller
             }
 
             if ($pokok > 0) {
-                TransaksiSimpanan::create([
+                $tx = TransaksiSimpanan::create([
                     'anggota_id' => $member->id,
                     'jenis_simpanan' => 'Pokok',
+                    'arah' => 'MASUK',
                     'nominal' => $pokok,
                     'status' => 'Lunas',
                     'tanggal_transaksi' => $data['tanggal_join'],
+                    'keterangan' => 'Simpanan pokok awal pendaftaran anggota.',
                 ]);
+                LedgerService::catatSimpanan($tx);
             }
 
             return $member;
@@ -112,26 +116,28 @@ class AnggotaController extends Controller
         $data['total_saldo'] = (int) $data['simpanan_pokok'] + (int) $data['simpanan_wajib'] + (int) $data['simpanan_sukarela'];
 
         DB::transaction(function () use ($anggota, $data) {
-            $anggota->update($data);
+            $lockedAnggota = AnggotaKoperasi::whereKey($anggota->id)->lockForUpdate()->firstOrFail();
 
             foreach (['Pokok' => 'simpanan_pokok', 'Wajib' => 'simpanan_wajib', 'Sukarela' => 'simpanan_sukarela'] as $type => $field) {
+                $oldVal = (int) $lockedAnggota->{$field};
                 $newVal = (int) $data[$field];
-                $tx = TransaksiSimpanan::where('anggota_id', $anggota->id)
-                    ->where('jenis_simpanan', $type)
-                    ->first();
+                $delta = $newVal - $oldVal;
 
-                if ($tx) {
-                    $newVal > 0 ? $tx->update(['nominal' => $newVal]) : $tx->delete();
-                } elseif ($newVal > 0) {
-                    TransaksiSimpanan::create([
-                        'anggota_id' => $anggota->id,
+                if ($delta !== 0) {
+                    $tx = TransaksiSimpanan::create([
+                        'anggota_id' => $lockedAnggota->id,
                         'jenis_simpanan' => $type,
-                        'nominal' => $newVal,
+                        'arah' => $delta > 0 ? 'MASUK' : 'KELUAR',
+                        'nominal' => abs($delta),
                         'status' => $type === 'Pokok' ? 'Lunas' : 'Aktif',
-                        'tanggal_transaksi' => $data['tanggal_join'],
+                        'tanggal_transaksi' => now()->toDateString(),
+                        'keterangan' => 'Penyesuaian saldo simpanan melalui edit anggota.',
                     ]);
+                    LedgerService::catatSimpanan($tx);
                 }
             }
+
+            $lockedAnggota->update($data);
         });
 
         AuditService::catat('ubah_anggota', $anggota->fresh(), $before, $anggota->fresh()->toArray(), 'Memperbarui data anggota ' . $anggota->nama . '.');

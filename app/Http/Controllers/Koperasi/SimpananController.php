@@ -250,7 +250,7 @@ class SimpananController extends Controller
         } catch (\Throwable $e) {
             report($e);
             return redirect()->route('koperasi.simpanan.index')
-                ->with('error', 'Import gagal: ' . $e->getMessage());
+                ->with('error', 'Import gagal. Pastikan format dan data Excel valid.');
         }
     }
 

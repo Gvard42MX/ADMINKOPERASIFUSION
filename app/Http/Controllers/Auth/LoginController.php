@@ -48,7 +48,16 @@ class LoginController extends Controller
 
         $user = User::query()->where('email', $email)->first();
 
+        if (!$user) {
+            Hash::check($password, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+        }
+
         if (!$user || !Hash::check($password, $user->password)) {
+            \Illuminate\Support\Facades\Log::channel('security')->warning('auth.login_failed', [
+                'email' => strtolower(trim($email)),
+                'ip' => $request->ip(),
+            ]);
+
             return redirect()
                 ->route('login')
                 ->with('auth_failed', 'Email atau password salah!')

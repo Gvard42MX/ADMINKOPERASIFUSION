@@ -149,14 +149,17 @@ class AppServiceProvider extends ServiceProvider
                 (string) $request->ip()
             );
 
-            return Limit::perMinute(3)
-                ->by($key)
-                ->response(function (Request $request, array $headers) {
-                    return back()
-                        ->with('auth_failed', 'Percobaan login terlalu banyak. Tunggu sebentar lalu coba lagi.')
-                        ->withInput($request->only('email'))
-                        ->withHeaders($headers);
-                });
+            $response = function (Request $request, array $headers) {
+                return back()
+                    ->with('auth_failed', 'Percobaan login terlalu banyak. Tunggu sebentar lalu coba lagi.')
+                    ->withInput($request->only('email'))
+                    ->withHeaders($headers);
+            };
+
+            return [
+                Limit::perMinute(3)->by($key)->response($response),
+                Limit::perMinute(10)->by('sm-ip:' . (string) $request->ip())->response($response),
+            ];
         });
 
         Blade::if('permission', function (string $permission) {

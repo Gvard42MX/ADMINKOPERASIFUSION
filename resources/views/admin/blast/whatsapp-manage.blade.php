@@ -279,7 +279,7 @@ body,
                     </div>
                     <div class="wa-device-meta-row">
                         <span class="meta-label">{{ __('app.blast.gateway_api_token') }}</span>
-                        <span class="meta-value">{{ $gatewayConfig['api_key_display'] ?? '-' }}</span>
+                        <span class="meta-value">{{ $gatewayConfig['api_key_masked'] ?? '-' }}</span>
                     </div>
                 </div>
 

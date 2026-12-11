@@ -179,8 +179,6 @@ class MemberPortalController extends Controller
                 'keterangan' => $keterangan,
                 'status' => PengajuanVerifikasi::STATUS_MENUNGGU,
             ]);
-
-            $pinjaman->update(['bukti_transfer' => $buktiPath]);
         });
 
         AuditService::catat(

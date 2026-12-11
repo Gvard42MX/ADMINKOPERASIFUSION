@@ -92,9 +92,10 @@ class MaintenanceReportController extends Controller
         }
         catch(\Throwable $e) 
         {
+            report($e);
             return response()->json([
-                'message' => $e->getMessage()
-            ], $e->getCode() ? $e->getCode() : 500);
+                'message' => 'Gagal menyimpan laporan maintenance.'
+            ], 500);
         }
     }
 
@@ -126,9 +127,10 @@ class MaintenanceReportController extends Controller
         }
         catch(\Throwable $e) 
         {
+            report($e);
             return response()->json([
-                'message' => $e->getMessage()
-            ], $e->getCode() ? $e->getCode() : 500);
+                'message' => 'Gagal menyimpan laporan maintenance.'
+            ], 500);
         }
     }
 

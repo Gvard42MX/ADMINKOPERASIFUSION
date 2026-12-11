@@ -233,22 +233,38 @@ class PinjamanController extends Controller
             'keterangan' => ['nullable', 'string', 'max:1000'],
         ]);
 
-        if ($pinjaman->status !== 'Pengajuan') {
-            return response()->json(['message' => 'Pinjaman ini tidak sedang dalam status pengajuan.'], 422);
+        $error = null;
+        $updated = DB::transaction(function () use ($pinjaman, $data, &$error) {
+            $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+            if ($locked->status !== 'Pengajuan') {
+                $error = 'Pinjaman ini tidak sedang dalam status pengajuan.';
+                return null;
+            }
+
+            if ($data['status_persetujuan'] === 'Disetujui'
+                && \App\Services\Koperasi\PinjamanEligibilityService::memilikiUtangAktif((int) $locked->anggota_id, (int) $locked->id)) {
+                $error = \App\Services\Koperasi\PinjamanEligibilityService::pesanUtangAktif();
+                return null;
+            }
+
+            $before = $locked->toArray();
+            $locked->update([
+                'status_persetujuan' => $data['status_persetujuan'],
+                'keterangan' => $data['keterangan'] ?? $locked->keterangan,
+                'diperbarui_oleh' => auth()->id(),
+            ]);
+
+            AuditService::catat('approval_pinjaman', $locked, $before, $locked->fresh()->toArray());
+            return $locked->fresh('anggota');
+        });
+
+        if ($error !== null) {
+            return response()->json(['message' => $error], 422);
         }
-
-        $before = $pinjaman->toArray();
-        $pinjaman->update([
-            'status_persetujuan' => $data['status_persetujuan'],
-            'keterangan' => $data['keterangan'] ?? $pinjaman->keterangan,
-            'diperbarui_oleh' => auth()->id(),
-        ]);
-
-        AuditService::catat('approval_pinjaman', $pinjaman, $before, $pinjaman->fresh()->toArray());
 
         return response()->json([
             'message' => $data['status_persetujuan'] === 'Disetujui' ? 'Pengajuan pinjaman berhasil disetujui.' : 'Pengajuan pinjaman berhasil ditolak.',
-            'data' => $pinjaman->fresh('anggota'),
+            'data' => $updated,
         ]);
     }
 
@@ -275,24 +291,36 @@ class PinjamanController extends Controller
     {
         $data = $request->validate(['alasan_pembatalan' => ['required', 'string', 'max:1000']]);
 
-        if ($pinjaman->jumlah_cicilan_dibayar > 0) {
-            return response()->json(['message' => 'Pinjaman yang telah memiliki pembayaran tidak dapat dibatalkan.'], 422);
+        $error = null;
+        $updated = DB::transaction(function () use ($pinjaman, $data, &$error) {
+            $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+
+            if ($locked->jumlah_cicilan_dibayar > 0) {
+                $error = 'Pinjaman yang telah memiliki pembayaran tidak dapat dibatalkan.';
+                return null;
+            }
+
+            // Pinjaman yang sudah dicairkan tidak dapat dibatalkan tanpa jurnal pembalik.
+            if (!in_array($locked->status, self::STATUS_BELUM_DICAIRKAN, true)) {
+                $error = 'Hanya pinjaman yang belum dicairkan (Pengajuan/Disetujui) yang dapat dibatalkan.';
+                return null;
+            }
+
+            $before = $locked->toArray();
+            $locked->update([
+                'status' => 'Dibatalkan',
+                'dibatalkan_pada' => now(),
+                'alasan_pembatalan' => $data['alasan_pembatalan'],
+            ]);
+
+            AuditService::catat('batalkan_pinjaman', $locked, $before, $locked->fresh()->toArray());
+            return $locked->fresh();
+        });
+
+        if ($error !== null) {
+            return response()->json(['message' => $error], 422);
         }
 
-        // Pinjaman yang sudah dicairkan tidak dapat dibatalkan tanpa jurnal pembalik.
-        if (!in_array($pinjaman->status, self::STATUS_BELUM_DICAIRKAN, true)) {
-            return response()->json(['message' => 'Hanya pinjaman yang belum dicairkan (Pengajuan/Disetujui) yang dapat dibatalkan.'], 422);
-        }
-
-        $before = $pinjaman->toArray();
-        $pinjaman->update([
-            'status' => 'Dibatalkan',
-            'dibatalkan_pada' => now(),
-            'alasan_pembatalan' => $data['alasan_pembatalan'],
-        ]);
-
-        AuditService::catat('batalkan_pinjaman', $pinjaman, $before, $pinjaman->fresh()->toArray());
-
-        return response()->json(['data' => $pinjaman->fresh()]);
+        return response()->json(['data' => $updated]);
     }
 }

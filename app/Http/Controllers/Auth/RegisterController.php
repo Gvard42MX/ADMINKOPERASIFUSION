@@ -180,7 +180,15 @@ class RegisterController extends Controller
         }
 
         if (!Hash::check((string) $request->input('otp'), $verification->code)) {
-            $verification->increment('attempts');
+            $incremented = OtpVerification::whereKey($verification->id)
+                ->where('attempts', '<', 5)
+                ->increment('attempts');
+
+            if ($incremented === 0) {
+                $verification->delete();
+                return back()->withErrors(['otp' => 'Terlalu banyak percobaan salah. Silakan kirim ulang OTP.']);
+            }
+
             return back()->withErrors(['otp' => 'Kode OTP yang Anda masukkan salah.']);
         }
 

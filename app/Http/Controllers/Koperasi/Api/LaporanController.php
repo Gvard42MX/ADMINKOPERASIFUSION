@@ -103,6 +103,10 @@ class LaporanController extends Controller
 
     public function kirimEmail(Request $request)
     {
+        if (auth()->user()?->role === 'Pembina') {
+            abort(403, 'Role Pembina hanya memiliki akses baca.');
+        }
+
         $request->validate([
             'email' => 'required|email',
             'pdf' => 'required|file|mimes:pdf|max:10240',
@@ -123,7 +127,12 @@ class LaporanController extends Controller
             'kirim_email_laporan',
             auth()->user(),
             null,
-            ['email' => $recipient, 'periode' => $periode, 'filename' => $namaFile],
+            [
+                'email' => $recipient,
+                'periode' => $periode,
+                'filename' => $namaFile,
+                'sha256' => hash('sha256', (string) $pdfData),
+            ],
             'Mengirim laporan keuangan ke ' . $recipient . '.'
         );
 

@@ -11,6 +11,7 @@ use App\Http\Requests\User\EditUserRequest;
 use App\Http\Requests\User\RegisterUserRequest;
 use App\Models\LoginHistory;
 use App\Models\User;
+use App\Services\Koperasi\AuditService;
 use App\Services\User\UserService;
 use Illuminate\Http\Request;
 
@@ -148,7 +149,7 @@ class UserManagementController extends Controller
         );
 
         $validated = $request->validate([
-            'password' => ['required', 'string', 'min:8', Rule::notIn(App\Support\DefaultPassword::all())],
+            'password' => ['required', 'string', 'min:8', Rule::notIn(\App\Support\DefaultPassword::all())],
         ], [
             'password.required' => __('app.user_management.password_required'),
             'password.min' => __('app.user_management.password_min', ['min' => 8]),
@@ -179,6 +180,7 @@ class UserManagementController extends Controller
             }
 
             $this->service->updatePassword($id, $validated['password']);
+            AuditService::catat('ubah_password_user', $targetUser, null, null, 'Mengubah password user #' . $targetUser->id . '.');
 
             session()->flash('success', __('app.user_management.password_updated'));
             return response()->json([
@@ -188,9 +190,11 @@ class UserManagementController extends Controller
         }
         catch(\Exception $e)
         {
+            report($e);
+            $status = in_array((int) $e->getCode(), [403, 404, 422], true) ? (int) $e->getCode() : 500;
             return response()->json([
-                'message' => $e->getMessage()
-            ], $e->getCode() ? $e->getCode() : 500);
+                'message' => $status === 500 ? 'Gagal memperbarui password user.' : $e->getMessage(),
+            ], $status);
         }
     }
     
@@ -198,16 +202,39 @@ class UserManagementController extends Controller
     {
         try 
         {
+            $targetUser = User::find($id);
+            if (!$targetUser) {
+                return response()->json(['message' => __('app.user_management.user_not_found')], 404);
+            }
+
+            if ((string) $targetUser->id === (string) auth()->id()) {
+                return response()->json(['message' => 'Tidak dapat menghapus akun yang sedang digunakan.'], 403);
+            }
+
+            $targetRole = UserRole::tryFrom((string) $targetUser->role) ?? UserRole::USER;
+            $this->ensureCanModifyTargetUser($id, $targetRole);
+
+            if ($targetUser->role === UserRole::SYSTEM_MANAGEMENT->value) {
+                $smCount = User::where('role', UserRole::SYSTEM_MANAGEMENT->value)->count();
+                if ($smCount <= 1) {
+                    return response()->json(['message' => 'Tidak dapat menghapus satu-satunya akun Sistem Management.'], 403);
+                }
+            }
+
+            $before = ['id' => $targetUser->id, 'email' => $targetUser->email, 'role' => $targetUser->role];
             $this->service->deleteUser($id);
+            AuditService::catat('hapus_user', null, $before, null, 'Menghapus user #' . $id . '.');
 
             session()->flash('success', 'User berhasil dihapus');
             return response()->json(['success' => true]);
         }
         catch(\Exception $e)
         {
+            report($e);
+            $status = in_array((int) $e->getCode(), [403, 404, 422], true) ? (int) $e->getCode() : 500;
             return response()->json([
-                'message' => $e->getMessage()
-            ], $e->getCode() ? $e->getCode() : 500);
+                'message' => $status === 500 ? 'Gagal menghapus user.' : $e->getMessage(),
+            ], $status);
         }
     }
 

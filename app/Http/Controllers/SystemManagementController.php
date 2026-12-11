@@ -44,26 +44,38 @@ class SystemManagementController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $credentials = [
-            'email' => strtolower(trim((string) $validated['email'])),
-            'password' => (string) $validated['password'],
-        ];
+        $email = strtolower(trim((string) $validated['email']));
+        $password = (string) $validated['password'];
+        $user = User::where('email', $email)->first();
 
-        if (!Auth::attempt($credentials, false)) {
+        // Verifikasi role sebelum login dan jalankan dummy hash check jika tidak ditemukan/bukan SM
+        // agar respons & timing identik (mencegah password oracle lintas-role).
+        if (!$user || $user->role !== UserRole::SYSTEM_MANAGEMENT->value) {
+            Hash::check($password, '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+            \Illuminate\Support\Facades\Log::warning('auth.system_management_login_failed', [
+                'email' => $email,
+                'ip' => $request->ip(),
+                'reason' => 'invalid_user_or_role',
+            ]);
+
             return back()
                 ->with('auth_failed', 'Email atau password Sistem Management salah.')
                 ->withInput($request->only('email'));
         }
 
-        if (Auth::user()?->role !== UserRole::SYSTEM_MANAGEMENT->value) {
-            Auth::logout();
+        if (!Auth::attempt(['email' => $email, 'password' => $password], false)) {
+            \Illuminate\Support\Facades\Log::warning('auth.system_management_login_failed', [
+                'email' => $email,
+                'ip' => $request->ip(),
+                'reason' => 'invalid_password',
+            ]);
 
             return back()
-                ->with('auth_failed', 'Halaman ini hanya untuk akun Sistem Management.')
+                ->with('auth_failed', 'Email atau password Sistem Management salah.')
                 ->withInput($request->only('email'));
         }
 
-        if (\App\Support\DefaultPassword::blocksLogin($credentials['password'])) {
+        if (\App\Support\DefaultPassword::blocksLogin($password)) {
             Auth::logout();
 
             return back()
@@ -475,6 +487,7 @@ class SystemManagementController extends Controller
 
             $pending = Http::timeout($timeout)
                 ->connectTimeout(min(10, $timeout))
+                ->withoutRedirecting()
                 ->withHeaders($headers);
 
             $options = [];
@@ -937,7 +950,7 @@ class SystemManagementController extends Controller
             return false;
         }
 
-        if ((bool) config('system_management.api_tester.allow_private_network', true)) {
+        if ((bool) config('system_management.api_tester.allow_private_network', false)) {
             return true;
         }
 

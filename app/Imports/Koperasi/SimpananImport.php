@@ -4,6 +4,8 @@ namespace App\Imports\Koperasi;
 
 use App\Models\Koperasi\AnggotaKoperasi;
 use App\Models\Koperasi\TransaksiSimpanan;
+use App\Services\Koperasi\AuditService;
+use App\Services\Koperasi\LedgerService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -78,14 +80,24 @@ class SimpananImport
                 $anggota->total_saldo = (int) $anggota->simpanan_pokok + (int) $anggota->simpanan_wajib + (int) $anggota->simpanan_sukarela;
                 $anggota->save();
 
-                TransaksiSimpanan::create([
+                $tx = TransaksiSimpanan::create([
                     'anggota_id' => $anggota->id,
                     'jenis_simpanan' => $jenisSimpanan,
+                    'arah' => 'MASUK',
                     'nominal' => $nominalInt,
                     'status' => $status,
                     'tanggal_transaksi' => $tanggal,
                     'keterangan' => $keterangan ?: null,
                 ]);
+
+                LedgerService::catatSimpanan($tx);
+                AuditService::catat(
+                    'import_simpanan',
+                    $tx,
+                    null,
+                    $tx->toArray(),
+                    'Import simpanan ' . $jenisSimpanan . ' untuk ' . $anggota->nama . '.'
+                );
 
                 $this->jumlahBerhasil++;
             }

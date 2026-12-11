@@ -297,6 +297,15 @@
                         @enderror
                     </div>
 
+                    <!-- Konfirmasi Password saat ubah rekening -->
+                    <div class="info-item info-item-full">
+                        <label class="info-label">Password Saat Ini <span class="text-slate-400 font-normal">(wajib diisi jika mengubah Bank / Nomor Rekening)</span></label>
+                        <input type="password" name="current_password" class="info-input" placeholder="Masukkan password saat ini untuk verifikasi perubahan rekening" autocomplete="current-password">
+                        @error('current_password')
+                            <span class="text-rose-500 text-xs mt-1">{{ $message }}</span>
+                        @enderror
+                    </div>
+
                     <!-- Alamat Tinggal (EDITABLE, Full Width) -->
                     <div class="info-item info-item-full">
                         <label class="info-label">Alamat Tinggal</label>

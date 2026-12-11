@@ -8,6 +8,7 @@ use App\Services\Koperasi\AuditService;
 use App\Support\Koperasi\BankPencairan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 
 class ProfileController extends Controller
@@ -36,12 +37,35 @@ class ProfileController extends Controller
             'alamat' => 'required|string|min:10|max:500',
         ]);
 
+        $newBank = $request->nama_bank ? BankPencairan::normalize($request->nama_bank) : null;
+        $newRek = $request->no_rekening ? preg_replace('/\D+/', '', (string) $request->no_rekening) : null;
+        $bankChanged = ($newBank !== $user->nama_bank) || ($newRek !== $user->no_rekening);
+
+        if ($bankChanged && !Hash::check((string) $request->input('current_password', ''), (string) $user->password)) {
+            return redirect()->back()->withInput()->withErrors([
+                'current_password' => 'Konfirmasi password saat ini diperlukan untuk mengubah rekening pencairan.',
+            ]);
+        }
+
+        $beforeMask = $user->no_rekening ? str_repeat('*', max(0, strlen($user->no_rekening) - 4)) . substr($user->no_rekening, -4) : null;
+        $afterMask = $newRek ? str_repeat('*', max(0, strlen($newRek) - 4)) . substr($newRek, -4) : null;
+
         $user->update([
             'no_hp' => $request->no_hp,
-            'nama_bank' => $request->nama_bank ? BankPencairan::normalize($request->nama_bank) : null,
-            'no_rekening' => $request->no_rekening ? preg_replace('/\D+/', '', (string) $request->no_rekening) : null,
+            'nama_bank' => $newBank,
+            'no_rekening' => $newRek,
             'alamat' => $request->alamat,
         ]);
+
+        if ($bankChanged) {
+            AuditService::catat(
+                'ubah_rekening_profil',
+                $user,
+                ['nama_bank' => $user->getOriginal('nama_bank'), 'no_rekening' => $beforeMask],
+                ['nama_bank' => $newBank, 'no_rekening' => $afterMask],
+                'User #' . $user->id . ' memperbarui rekening pencairan.'
+            );
+        }
 
         return redirect()->back()->with('success', 'Profil Anda berhasil diperbarui.');
     }

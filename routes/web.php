@@ -1013,21 +1013,24 @@ Route::prefix('admin')
                     Route::post('/import', [BlastRecipientController::class, 'import'])
                         ->middleware('check_access:blast_recipient.import')
                         ->name('import');
-                    Route::delete('/employees/{id}', [BlastRecipientController::class, 'destroyEmployee'])
-                        ->middleware('check_access:blast_recipient.delete')
-                        ->name('employees.destroy');
                     Route::delete('/employees/delete-all', [BlastRecipientController::class, 'destroyAllEmployees'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('employees.destroy-all');
                     Route::delete('/employees/bulk-delete', [BlastRecipientController::class, 'destroySelectedEmployees'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('employees.bulk-delete');
-                    Route::delete('/employees-ypik/{id}', [BlastRecipientController::class, 'destroyEmployeeYpik'])
+                    Route::delete('/employees/{id}', [BlastRecipientController::class, 'destroyEmployee'])
                         ->middleware('check_access:blast_recipient.delete')
-                        ->name('employees-ypik.destroy');
+                        ->name('employees.destroy');
                     Route::delete('/employees-ypik/delete-all', [BlastRecipientController::class, 'destroyAllEmployeesYpik'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('employees-ypik.destroy-all');
+                    Route::delete('/employees-ypik/bulk-delete', [BlastRecipientController::class, 'destroySelectedEmployeesYpik'])
+                        ->middleware('check_access:blast_recipient.delete')
+                        ->name('employees-ypik.bulk-delete');
+                    Route::delete('/employees-ypik/{id}', [BlastRecipientController::class, 'destroyEmployeeYpik'])
+                        ->middleware('check_access:blast_recipient.delete')
+                        ->name('employees-ypik.destroy');
                     Route::delete('/employees-ypik-pamjaya/delete-all', [BlastRecipientController::class, 'destroyAllEmployeesYpikPamJaya'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('employees-ypik-pamjaya.destroy-all');
@@ -1040,10 +1043,6 @@ Route::prefix('admin')
                     Route::delete('/general/{id}', [BlastRecipientController::class, 'destroyGeneral'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('general.destroy');
-
-                    Route::delete('/employees-ypik/bulk-delete', [BlastRecipientController::class, 'destroySelectedEmployeesYpik'])
-                        ->middleware('check_access:blast_recipient.delete')
-                        ->name('employees-ypik.bulk-delete');
                     Route::delete('/delete-all', [BlastRecipientController::class, 'destroyAllStudents'])
                         ->middleware('check_access:blast_recipient.delete')
                         ->name('destroy-all');

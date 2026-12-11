@@ -14,6 +14,7 @@ Route::prefix('v1')->group(function () {
         ->middleware('throttle:api-token');
 
     Route::middleware('api.koperasi_token')->group(function () {
+        Route::delete('tokens/current', [ApiTokenController::class, 'destroyCurrent']);
         Route::get('simpanan', [SimpananController::class, 'index'])
             ->middleware('api.koperasi_role:admin,pengawas,customer');
         Route::get('simpanan/statistik', [SimpananController::class, 'statistik'])

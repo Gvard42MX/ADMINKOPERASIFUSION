@@ -98,13 +98,25 @@ class Pinjaman extends Model
             return;
         }
 
-        $dendaBaru = $this->hitungDenda();
-        $telat = $dendaBaru > 0;
+        \Illuminate\Support\Facades\DB::transaction(function () {
+            $locked = self::lockForUpdate()->find($this->id);
+            if (!$locked || !in_array($locked->status, ['Aktif', 'Menunggak'], true)) {
+                return;
+            }
 
-        $this->update([
-            'denda' => $dendaBaru,
-            'sisa_pinjaman' => max(0, ($this->sisa_pinjaman - $this->denda) + $dendaBaru),
-            'status' => $telat ? 'Menunggak' : 'Aktif',
-        ]);
+            $dendaBaru = $locked->hitungDenda();
+            $statusBaru = $dendaBaru > 0 ? 'Menunggak' : 'Aktif';
+
+            if ($dendaBaru === (int) $locked->denda && $statusBaru === $locked->status) {
+                return;
+            }
+
+            $this->setRawAttributes($locked->getAttributes(), true);
+            $this->update([
+                'denda' => $dendaBaru,
+                'sisa_pinjaman' => max(0, ($locked->sisa_pinjaman - $locked->denda) + $dendaBaru),
+                'status' => $statusBaru,
+            ]);
+        });
     }
 }

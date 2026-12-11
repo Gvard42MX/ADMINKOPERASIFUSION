@@ -141,25 +141,29 @@ class PinjamanController extends Controller
         }
         $sisa = ($status === 'Lunas') ? 0 : round($data['nominal_pinjaman'] * (($tenor - $dibayar) / $tenor));
 
-        $pinjaman = Pinjaman::create([
-            'anggota_id' => $data['anggota_id'],
-            'nominal_pinjaman' => $data['nominal_pinjaman'],
-            'tenor' => $tenor,
-            'kategori_debitur' => $data['kategori_debitur'],
-            'persentase_bunga' => $persen,
-            'total_bunga' => $totalBunga,
-            'jumlah_cicilan_dibayar' => $dibayar,
-            'sisa_pinjaman' => $sisa + ($status === 'Lunas' ? 0 : $totalBunga),
-            'tanggal_pengajuan' => $data['tanggal_pengajuan'],
-            'status' => $status,
-            'status_persetujuan' => 'Disetujui',
-            'metode_pencairan' => $data['metode_pencairan'],
-            'nomor_akun_pencairan' => $data['nomor_akun_pencairan'],
-            'nama_penyedia_pencairan' => $data['nama_penyedia_pencairan'] ?? null,
-            'dibuat_oleh' => auth()->id(),
-        ]);
+        $pinjaman = DB::transaction(function () use ($data, $tenor, $persen, $totalBunga, $dibayar, $sisa, $status) {
+            $pinjaman = Pinjaman::create([
+                'anggota_id' => $data['anggota_id'],
+                'nominal_pinjaman' => $data['nominal_pinjaman'],
+                'tenor' => $tenor,
+                'kategori_debitur' => $data['kategori_debitur'],
+                'persentase_bunga' => $persen,
+                'total_bunga' => $totalBunga,
+                'jumlah_cicilan_dibayar' => $dibayar,
+                'sisa_pinjaman' => $sisa + ($status === 'Lunas' ? 0 : $totalBunga),
+                'tanggal_pengajuan' => $data['tanggal_pengajuan'],
+                'status' => $status,
+                'status_persetujuan' => 'Disetujui',
+                'metode_pencairan' => $data['metode_pencairan'],
+                'nomor_akun_pencairan' => $data['nomor_akun_pencairan'],
+                'nama_penyedia_pencairan' => $data['nama_penyedia_pencairan'] ?? null,
+                'dibuat_oleh' => auth()->id(),
+            ]);
 
-        LedgerService::catatPencairanPinjaman($pinjaman);
+            LedgerService::catatPencairanPinjaman($pinjaman);
+            return $pinjaman;
+        });
+
         AuditService::catat('tambah_pinjaman', $pinjaman, null, $pinjaman->toArray(), 'Admin menambahkan pinjaman #' . $pinjaman->id . '.');
 
         return redirect()->route('koperasi.pinjaman.index')->with('success', 'Pengajuan pinjaman berhasil disimpan ke database.');
@@ -206,11 +210,23 @@ class PinjamanController extends Controller
             : $pinjaman->bukti_potongan;
 
         $sudahDiproses = false;
-        DB::transaction(function () use ($pinjaman, $persen, $totalBunga, $potongan, $buktiPotongan, &$sudahDiproses) {
+        $alasanGagal = null;
+        DB::transaction(function () use ($pinjaman, $persen, $totalBunga, $potongan, $buktiPotongan, $kategoriBunga, &$sudahDiproses, &$alasanGagal) {
             // Kunci baris agar ACC ganda (klik dua kali / dua admin) tidak mencairkan dua kali.
             $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
             if ($locked->status !== 'Pengajuan') {
                 $sudahDiproses = true;
+                return;
+            }
+
+            if (PinjamanEligibilityService::memilikiUtangAktif((int) $locked->anggota_id, (int) $locked->id)) {
+                $alasanGagal = PinjamanEligibilityService::pesanUtangAktif();
+                return;
+            }
+
+            $limit = PengaturanBunga::limitUntuk($kategoriBunga);
+            if ($limit > 0 && (int) $locked->nominal_pinjaman > $limit) {
+                $alasanGagal = 'Nominal pinjaman melebihi limit Rp' . number_format($limit, 0, ',', '.') . " untuk kategori {$kategoriBunga}.";
                 return;
             }
 
@@ -231,6 +247,10 @@ class PinjamanController extends Controller
 
         if ($sudahDiproses) {
             return redirect()->route('koperasi.pinjaman.index')->with('error', 'Pinjaman ini sudah diproses oleh admin lain.');
+        }
+
+        if ($alasanGagal !== null) {
+            return redirect()->route('koperasi.pinjaman.index')->with('error', $alasanGagal);
         }
 
         AuditService::catat(
@@ -254,12 +274,25 @@ class PinjamanController extends Controller
         $data = $request->validate(['alasan' => ['nullable', 'string', 'max:1000']]);
         $before = $pinjaman->toArray();
 
-        $pinjaman->update([
-            'status' => 'Ditolak',
-            'status_persetujuan' => 'Ditolak',
-            'keterangan' => $data['alasan'] ?? $pinjaman->keterangan,
-            'diperbarui_oleh' => auth()->id(),
-        ]);
+        $sudahDiproses = false;
+        DB::transaction(function () use ($pinjaman, $data, &$sudahDiproses) {
+            $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+            if ($locked->status !== 'Pengajuan') {
+                $sudahDiproses = true;
+                return;
+            }
+
+            $locked->update([
+                'status' => 'Ditolak',
+                'status_persetujuan' => 'Ditolak',
+                'keterangan' => $data['alasan'] ?? $locked->keterangan,
+                'diperbarui_oleh' => auth()->id(),
+            ]);
+        });
+
+        if ($sudahDiproses) {
+            return redirect()->route('koperasi.pinjaman.index')->with('error', 'Pinjaman ini sudah diproses oleh admin lain.');
+        }
 
         AuditService::catat('tolak_pinjaman', $pinjaman->fresh(), $before, $pinjaman->fresh()->toArray(), 'Admin menolak pinjaman #' . $pinjaman->id . '.');
 

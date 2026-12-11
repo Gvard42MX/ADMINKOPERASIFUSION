@@ -13,8 +13,10 @@ function parseInteger(value, fallback) {
 
 const env = {
   NODE_ENV: process.env.NODE_ENV || 'development',
+  HOST: process.env.HOST || '127.0.0.1',
   PORT: parseInteger(process.env.PORT, 3000),
   BASE_URL: process.env.BASE_URL || 'http://localhost:3000',
+  CORS_ORIGIN: process.env.CORS_ORIGIN || '',
   REDIS_URL: process.env.REDIS_URL || 'redis://127.0.0.1:6379',
   QUEUE_NAME: process.env.QUEUE_NAME || 'wa-messages',
   MESSAGE_DELAY_MS: parseInteger(process.env.MESSAGE_DELAY_MS, 1500),

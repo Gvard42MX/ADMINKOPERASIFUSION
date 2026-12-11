@@ -133,7 +133,6 @@ class BlastController extends Controller
         $gatewayConfig = [
             'base_url' => (string) config('services.whatsapp_gateway.base_url', ''),
             'api_key_header' => (string) config('services.whatsapp_gateway.api_key_header', 'X-API-KEY'),
-            'api_key_display' => trim($rawApiKey) !== '' ? $rawApiKey : '-',
             'api_key_masked' => $this->maskGatewayApiKey($rawApiKey),
         ];
 
@@ -167,7 +166,6 @@ class BlastController extends Controller
         $gatewayConfig = [
             'base_url' => (string) config('services.whatsapp_gateway.base_url', ''),
             'api_key_header' => (string) config('services.whatsapp_gateway.api_key_header', 'X-API-KEY'),
-            'api_key_display' => trim($rawApiKey) !== '' ? $rawApiKey : '-',
             'api_key_masked' => $this->maskGatewayApiKey($rawApiKey),
         ];
 
@@ -1576,13 +1574,13 @@ class BlastController extends Controller
             'attachment_override_keys.*' => 'nullable|string',
             'attachment_overrides' => 'nullable|array',
             'attachment_overrides.*' => 'nullable|array',
-            'attachment_overrides.*.*' => 'nullable|file|max:5120',
+            'attachment_overrides.*.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt|max:5120',
 
             'messages' => 'nullable|array',
             'messages.*' => 'nullable|string',
 
             'attachments' => 'nullable|array',
-            'attachments.*' => 'nullable|file|max:5120',
+            'attachments.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt|max:5120',
 
             'device_student' => 'nullable|string',
             'device_employee' => 'nullable|string',
@@ -2042,10 +2040,10 @@ class BlastController extends Controller
             'attachment_override_keys.*' => 'nullable|string',
             'attachment_overrides' => 'nullable|array',
             'attachment_overrides.*' => 'nullable|array',
-            'attachment_overrides.*.*' => 'nullable|file|max:5120',
+            'attachment_overrides.*.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt|max:5120',
 
             'attachments' => 'nullable|array',
-            'attachments.*' => 'nullable|file|max:5120',
+            'attachments.*' => 'nullable|file|mimes:pdf,jpg,jpeg,png,webp,doc,docx,xls,xlsx,csv,txt|max:5120',
         ]);
 
         $attachments = $this->storeEmailAttachments($request);
