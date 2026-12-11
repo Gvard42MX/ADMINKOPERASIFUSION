@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 
 use App\Services\AccessControl\PermissionService;
@@ -61,9 +62,14 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Detail error tidak boleh tampil di server live, sekalipun APP_DEBUG keliru diisi true.
-        if ($this->app->environment('production')) {
+        // Detail error hanya boleh tampil di komputer lokal / pengujian. Di lingkungan lain
+        // (production, staging, salah ketik APP_ENV) debug selalu dimatikan.
+        if (!$this->app->environment(['local', 'testing'])) {
             config(['app.debug' => false]);
+        }
+
+        if (config('app.force_https')) {
+            URL::forceScheme('https');
         }
 
         Paginator::useBootstrapFive();

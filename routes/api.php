@@ -19,9 +19,9 @@ Route::prefix('v1')->group(function () {
         Route::get('simpanan/statistik', [SimpananController::class, 'statistik'])
             ->middleware('api.koperasi_role:admin,pengawas,customer');
         Route::post('simpanan', [SimpananController::class, 'store'])
-            ->middleware('api.koperasi_role:admin');
+            ->middleware(['api.koperasi_role:admin', 'no_duplicate']);
         Route::post('simpanan/penarikan', [SimpananController::class, 'tarik'])
-            ->middleware('api.koperasi_role:admin');
+            ->middleware(['api.koperasi_role:admin', 'no_duplicate']);
 
         Route::get('surat-ketentuan-pinjaman/aktif', [SuratKetentuanController::class, 'aktif'])
             ->middleware('api.koperasi_role:admin,customer');
@@ -43,7 +43,7 @@ Route::prefix('v1')->group(function () {
         Route::get('pinjaman/{pinjaman}/cicilan', [PembayaranCicilanController::class, 'index'])
             ->middleware('api.koperasi_role:admin');
         Route::post('pinjaman/{pinjaman}/cicilan', [PembayaranCicilanController::class, 'store'])
-            ->middleware('api.koperasi_role:admin');
+            ->middleware(['api.koperasi_role:admin', 'no_duplicate']);
         Route::put('cicilan/{pembayaran}', [PembayaranCicilanController::class, 'update'])
             ->middleware('api.koperasi_role:admin');
 

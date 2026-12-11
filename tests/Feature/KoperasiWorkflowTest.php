@@ -203,12 +203,14 @@ class KoperasiWorkflowTest extends TestCase
         $this->assertSame('Pengajuan', $pinjaman->status);
 
         // Pinjaman yang belum disetujui TIDAK boleh dilunasi / dibayar
-        $this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman))->assertSessionHas('error');
-        $this->asAdmin()->post(route('koperasi.pinjaman.bayar', $pinjaman), ['tanggal_pembayaran' => now()->toDateString()])->assertSessionHas('error');
+        $this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman), ['bukti_transfer' => $this->png()])->assertSessionHas('error');
+        $this->asAdmin()->post(route('koperasi.pinjaman.bayar', $pinjaman), [
+            'tanggal_pembayaran' => now()->toDateString(), 'cicilan_ke' => 1, 'bukti_transfer' => $this->png(),
+        ])->assertSessionHas('error');
         $this->assertSame('Pengajuan', $pinjaman->fresh()->status);
 
         // Admin ACC
-        $this->assertOk($this->asAdmin()->post(route('koperasi.pinjaman.acc', $pinjaman), ['persen_bunga' => 1, 'potongan_admin' => '10.000']));
+        $this->assertOk($this->asAdmin()->post(route('koperasi.pinjaman.acc', $pinjaman), ['persen_bunga' => 1, 'alasan_bunga' => 'Uji: tarif khusus', 'potongan_admin' => '10.000']));
         $pinjaman->refresh();
         $this->assertSame('Aktif', $pinjaman->status);
         $this->assertSame(1020000, (int) $pinjaman->sisa_pinjaman);
@@ -228,7 +230,9 @@ class KoperasiWorkflowTest extends TestCase
         $this->assertTrue(\App\Models\Koperasi\JurnalKeuangan::where('jenis', 'SETORAN_SIMPANAN')->where('nominal', 20000)->exists());
 
         // Admin catat cicilan ke-1 lalu pelunasan
-        $this->assertOk($this->asAdmin()->post(route('koperasi.pinjaman.bayar', $pinjaman), ['tanggal_pembayaran' => now()->toDateString()]));
+        $this->assertOk($this->asAdmin()->post(route('koperasi.pinjaman.bayar', $pinjaman), [
+            'tanggal_pembayaran' => now()->toDateString(), 'cicilan_ke' => 1, 'bukti_transfer' => $this->png('cicilan.png'),
+        ]));
         $pinjaman->refresh();
         $this->assertSame(1, (int) $pinjaman->jumlah_cicilan_dibayar);
         $this->assertSame(510000, (int) $pinjaman->sisa_pinjaman);
@@ -236,7 +240,7 @@ class KoperasiWorkflowTest extends TestCase
         $this->asAdmin()->get(route('koperasi.pinjaman.bukti-transfer', $pinjaman))->assertOk();
         $asMember()->get(route('koperasi.pinjaman.bukti-transfer', $pinjaman))->assertOk();
 
-        $this->assertOk($this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman)));
+        $this->assertOk($this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman), ['bukti_transfer' => $this->png('lunas.png')]));
         $pinjaman->refresh();
         $this->assertSame('Lunas', $pinjaman->status);
         $this->assertSame(0, (int) $pinjaman->sisa_pinjaman);
@@ -266,7 +270,7 @@ class KoperasiWorkflowTest extends TestCase
         $this->assertOk($this->asAdmin()->post(route('koperasi.pinjaman.tolak', $pinjaman), ['alasan' => 'Data belum lengkap']));
         $this->assertSame('Ditolak', $pinjaman->fresh()->status);
 
-        $this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman))->assertSessionHas('error');
+        $this->asAdmin()->post(route('koperasi.pelunasan.store', $pinjaman), ['bukti_transfer' => $this->png()])->assertSessionHas('error');
         $this->assertSame('Ditolak', $pinjaman->fresh()->status);
     }
 }

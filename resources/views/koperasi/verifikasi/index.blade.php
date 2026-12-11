@@ -106,6 +106,8 @@
                                     <div class="text-[#64748B] mt-0.5">{{ $item->transaksiSimpanan->jenis_simpanan }} &middot; Rp{{ number_format((int) $item->transaksiSimpanan->nominal, 0, ',', '.') }}</div>
                                 @elseif($item->pinjaman)
                                     <div class="text-[#64748B] mt-0.5">Pinjaman #{{ $item->pinjaman->id }}</div>
+                                @elseif(isset($calonPenautan[$item->id]))
+                                    <div class="text-amber-700 mt-0.5">Jika disetujui, akun ditautkan ke anggota {{ $calonPenautan[$item->id]->id_anggota ?? ('#' . $calonPenautan[$item->id]->id) }} ({{ $calonPenautan[$item->id]->nama }}). Cocokkan dengan KTP.</div>
                                 @endif
                             </td>
                             <td class="px-5 py-3 text-[#64748B]">{{ $item->created_at->format('d M Y H:i') }}</td>

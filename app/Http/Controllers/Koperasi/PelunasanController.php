@@ -9,6 +9,7 @@ use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\LedgerService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 class PelunasanController extends Controller
 {
@@ -41,8 +42,11 @@ class PelunasanController extends Controller
 
     public function store(Request $request, Pinjaman $pinjaman)
     {
+        // Pelunasan wajib didukung bukti pembayaran yang diunggah saat pelunasan dicatat.
         $request->validate([
-            'bukti_transfer' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'bukti_transfer' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'bukti_transfer.required' => 'Bukti pembayaran pelunasan wajib diunggah.',
         ]);
 
         if ($pinjaman->status === 'Lunas') {
@@ -53,12 +57,18 @@ class PelunasanController extends Controller
             return redirect()->back()->with('error', 'Hanya pinjaman berstatus Aktif atau Menunggak yang dapat dilunasi.');
         }
 
-        $buktiPath = $request->hasFile('bukti_transfer')
-            ? $request->file('bukti_transfer')->store('bukti-pembayaran', 'local')
-            : $pinjaman->bukti_transfer;
+        $buktiPath = $request->file('bukti_transfer')->store('bukti-pembayaran', 'local');
+        $errorMsg = null;
 
-        DB::transaction(function () use ($pinjaman, $buktiPath) {
+        DB::transaction(function () use ($pinjaman, $buktiPath, &$errorMsg) {
             $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+
+            // Periksa ulang di dalam kunci: dua pelunasan bersamaan tidak boleh mencatat pembayaran ganda.
+            if (!in_array($locked->status, ['Aktif', 'Menunggak'], true) || (int) $locked->sisa_pinjaman <= 0) {
+                $errorMsg = 'Pinjaman ini sudah lunas atau tidak lagi dapat dilunasi.';
+                return;
+            }
+
             $before = $locked->toArray();
             $dibayar = (int) $locked->sisa_pinjaman;
             $denda = min((int) $locked->denda, $dibayar);
@@ -78,7 +88,7 @@ class PelunasanController extends Controller
                 $dibayar - $denda,
                 $denda,
                 now()->toDateString(),
-                $buktiPath !== $before['bukti_transfer'] ? $buktiPath : null,
+                $buktiPath,
                 'Pelunasan pinjaman #' . $locked->id . '.'
             );
 
@@ -91,6 +101,11 @@ class PelunasanController extends Controller
                 $actor . ' mencatat pelunasan pinjaman #' . $locked->id . '.'
             );
         });
+
+        if ($errorMsg) {
+            Storage::disk('local')->delete($buktiPath);
+            return redirect()->back()->with('error', $errorMsg);
+        }
 
         return redirect()->route('koperasi.pelunasan.index')
             ->with('success', 'Pelunasan pinjaman #' . $pinjaman->id . ' berhasil dicatat.');

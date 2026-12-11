@@ -539,6 +539,7 @@
 
         <form id="payInstallmentForm" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
+            <input type="hidden" name="cicilan_ke" id="payCicilanKe" value="">
 
             <!-- INFO -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-1">
@@ -669,6 +670,13 @@
                 <input type="number" step="0.01" min="0" max="100" id="accPersen" name="persen_bunga" required
                     class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#2563EB]">
                 <p class="text-[10px] text-[#64748B] mt-1">Kosongkan penyesuaian & gunakan default kategori, atau ubah sesuai kebijakan.</p>
+            </div>
+
+            <div class="mb-3">
+                <label class="block text-[11px] font-bold text-[#64748B] mb-1 uppercase tracking-wider">Alasan Penyesuaian Bunga</label>
+                <input type="text" id="accAlasanBunga" name="alasan_bunga" maxlength="500"
+                    class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs font-semibold text-[#0F172A] focus:outline-none focus:border-[#2563EB]">
+                <p class="text-[10px] text-[#64748B] mt-1">Wajib diisi bila bunga berbeda dari tarif kategori. Tercatat di log aktivitas.</p>
             </div>
 
             <div class="mb-3">
@@ -892,7 +900,7 @@ function closeImportModal() {
 }
 
 const originalLoans = @json($loans ?? []);
-window.bungaPerKategori = @json(\App\Models\Koperasi\PengaturanBunga::orderBy('id')->pluck('persen_bunga', 'kategori'));
+window.bungaPerKategori = @json(collect(['Pegawai', 'Umum'])->mapWithKeys(fn ($k) => [$k => \App\Models\Koperasi\PengaturanBunga::persenUntuk($k)])->merge(\App\Models\Koperasi\PengaturanBunga::orderBy('id')->pluck('persen_bunga', 'kategori')->map(fn ($v) => (float) $v)));
 let currentFilterStatus = 'All';
 let currentPage = 1;
 const itemsPerPage = 10;
@@ -1406,6 +1414,8 @@ function openPayInstallmentModal(id) {
     const nextInstallmentNo = paid + 1;
     const installmentNo = document.getElementById('payInstallmentNo');
     if (installmentNo) installmentNo.value = nextInstallmentNo;
+    const cicilanKeInput = document.getElementById('payCicilanKe');
+    if (cicilanKeInput) cicilanKeInput.value = nextInstallmentNo;
 
     const remaining = Number(loan.remaining) || 0;
     const remainingMonths = tenor - paid;
@@ -1467,6 +1477,8 @@ function openAccModal(id) {
     const defaultPersen = Number(window.bungaPerKategori?.[loan.kategori] ?? 0);
     document.getElementById('accPersen').value = defaultPersen;
     document.getElementById('accPotongan').value = '';
+    const alasanBunga = document.getElementById('accAlasanBunga');
+    if (alasanBunga) alasanBunga.value = '';
 
     updateAccPreview();
 

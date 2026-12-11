@@ -33,16 +33,21 @@ class PembayaranCicilanController extends Controller
             'bukti_bayar' => ['nullable', 'string', 'max:255'],
         ]);
 
-        if (in_array($pinjaman->status, ['Lunas', 'Dibatalkan'], true)) {
-            return response()->json(['message' => 'Pinjaman tidak dapat menerima pembayaran.'], 422);
-        }
+        $error = null;
 
-        if ($data['nominal_pokok'] > $pinjaman->sisa_pinjaman) {
-            return response()->json(['message' => 'Nominal pokok melebihi sisa pinjaman.'], 422);
-        }
-
-        $payment = DB::transaction(function () use ($data, $pinjaman) {
+        $payment = DB::transaction(function () use ($data, $pinjaman, &$error) {
             $lockedPinjaman = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+
+            // Diperiksa di dalam kunci: hanya pinjaman yang sudah dicairkan dan belum lunas yang menerima pembayaran.
+            if (!in_array($lockedPinjaman->status, ['Aktif', 'Menunggak'], true)) {
+                $error = 'Pembayaran hanya dapat dicatat untuk pinjaman berstatus Aktif atau Menunggak.';
+                return null;
+            }
+
+            if ($data['nominal_pokok'] > $lockedPinjaman->sisa_pinjaman) {
+                $error = 'Nominal pokok melebihi sisa pinjaman.';
+                return null;
+            }
 
             $payment = PembayaranCicilan::create($data + [
                 'pinjaman_id' => $lockedPinjaman->id,
@@ -72,6 +77,10 @@ class PembayaranCicilanController extends Controller
 
             return $payment;
         });
+
+        if ($error) {
+            return response()->json(['message' => $error], 422);
+        }
 
         return response()->json(['data' => $payment->fresh('pinjaman.anggota')], 201);
     }

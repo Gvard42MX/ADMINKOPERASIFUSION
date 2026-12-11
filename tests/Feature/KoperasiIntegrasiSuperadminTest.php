@@ -109,6 +109,7 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
 
     public function test_admin_flows_write_ledger_and_payment_history(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('local');
         $anggota = $this->anggotaBaru('AGT-950');
 
         // Setoran simpanan oleh admin tercatat di jurnal
@@ -134,7 +135,7 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
             'status' => 'Pengajuan', 'status_persetujuan' => 'Menunggu',
             'metode_pencairan' => 'OVO', 'nomor_akun_pencairan' => '081211110000',
         ]);
-        $this->as($this->admin)->post(route('koperasi.pinjaman.acc', $pinjaman), ['persen_bunga' => 0])->assertSessionMissing('error');
+        $this->as($this->admin)->post(route('koperasi.pinjaman.acc', $pinjaman), ['persen_bunga' => 0, 'alasan_bunga' => 'Uji: tanpa bunga'])->assertSessionMissing('error');
         $this->assertNotNull($pinjaman->fresh()->tanggal_pencairan);
         $this->assertDatabaseHas('jurnal_keuangan', ['referensi_tipe' => Pinjaman::class, 'referensi_id' => $pinjaman->id, 'jenis' => 'PENCAIRAN_PINJAMAN', 'arah' => 'KELUAR', 'nominal' => 600000]);
 
@@ -142,11 +143,16 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
         $this->as($this->admin)->post(route('koperasi.pinjaman.acc', $pinjaman), ['persen_bunga' => 0])->assertSessionHas('error');
         $this->assertSame(1, DB::table('jurnal_keuangan')->where('jenis', 'PENCAIRAN_PINJAMAN')->where('referensi_id', $pinjaman->id)->count());
 
-        $this->as($this->admin)->post(route('koperasi.pinjaman.bayar', $pinjaman), ['tanggal_pembayaran' => now()->toDateString()])->assertSessionMissing('error');
+        $this->as($this->admin)->post(route('koperasi.pinjaman.bayar', $pinjaman), [
+            'tanggal_pembayaran' => now()->toDateString(), 'cicilan_ke' => 1,
+            'bukti_transfer' => \Illuminate\Http\UploadedFile::fake()->image('bukti.png'),
+        ])->assertSessionMissing('error');
         $this->assertDatabaseHas('pembayaran_cicilan', ['pinjaman_id' => $pinjaman->id, 'nominal_pokok' => 200000]);
         $this->assertEquals(400000, $pinjaman->fresh()->sisa_pinjaman);
 
-        $this->as($this->admin)->post(route('koperasi.pelunasan.store', $pinjaman))->assertSessionMissing('error');
+        $this->as($this->admin)->post(route('koperasi.pelunasan.store', $pinjaman), [
+            'bukti_transfer' => \Illuminate\Http\UploadedFile::fake()->image('lunas.png'),
+        ])->assertSessionMissing('error');
         $this->assertSame('Lunas', $pinjaman->fresh()->status);
         $this->assertEquals(600000, (int) DB::table('pembayaran_cicilan')->where('pinjaman_id', $pinjaman->id)->sum('nominal_pokok'));
         $this->assertSame(2, DB::table('jurnal_keuangan')->where('jenis', 'ANGSURAN_PINJAMAN')->where('anggota_id', $anggota->id)->count());
@@ -181,6 +187,7 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
 
     public function test_daily_denda_command_marks_late_loans_and_payment_restores_status(): void
     {
+        \Illuminate\Support\Facades\Storage::fake('local');
         DB::table('pengaturan_bunga')->update(['denda_persen' => 2]);
         $anggota = $this->anggotaBaru('AGT-952');
         $telat = $this->pinjamanAktif($anggota, 1200000, 12, now()->subMonths(2)->subDays(3));
@@ -194,7 +201,10 @@ class KoperasiIntegrasiSuperadminTest extends TestCase
         // Bayar 1 cicilan: cicilan + denda tertagih keluar dari sisa pinjaman
         $sisaSebelum = (int) $telat->sisa_pinjaman;
         $dendaSebelum = (int) $telat->denda;
-        $this->as($this->admin)->post(route('koperasi.pinjaman.bayar', $telat), ['tanggal_pembayaran' => now()->toDateString()])->assertSessionMissing('error');
+        $this->as($this->admin)->post(route('koperasi.pinjaman.bayar', $telat), [
+            'tanggal_pembayaran' => now()->toDateString(), 'cicilan_ke' => 1,
+            'bukti_transfer' => \Illuminate\Http\UploadedFile::fake()->image('bukti.png'),
+        ])->assertSessionMissing('error');
         $telat->refresh();
         $this->assertSame(1, (int) $telat->jumlah_cicilan_dibayar);
         $this->assertDatabaseHas('pembayaran_cicilan', ['pinjaman_id' => $telat->id, 'nominal_pokok' => 100000, 'denda' => $dendaSebelum]);

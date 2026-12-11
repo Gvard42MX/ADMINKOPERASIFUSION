@@ -97,8 +97,8 @@
             <form id="lunasForm" method="POST" action="" enctype="multipart/form-data">
                 @csrf
                 <div class="mb-4">
-                    <label class="block text-[11px] font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">Bukti Pembayaran (opsional)</label>
-                    <input type="file" name="bukti_transfer"
+                    <label class="block text-[11px] font-bold text-[#64748B] mb-1.5 uppercase tracking-wider">Bukti Pembayaran*</label>
+                    <input type="file" name="bukti_transfer" required
                         accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
                         class="w-full bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-xs text-[#0F172A] file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer">
                     <p class="text-[11px] text-[#64748B] mt-1.5">Format JPG, JPEG, PNG atau WEBP. Maksimal 2MB.</p>

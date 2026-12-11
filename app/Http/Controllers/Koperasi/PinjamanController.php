@@ -10,7 +10,6 @@ use App\Mail\Koperasi\NotifikasiTagihanPinjamanMail;
 use App\Models\Koperasi\AnggotaKoperasi;
 use App\Models\Koperasi\PengaturanBunga;
 use App\Models\Koperasi\Pinjaman;
-use App\Models\User;
 use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\LedgerService;
 use App\Services\Koperasi\PinjamanEligibilityService;
@@ -34,7 +33,8 @@ class PinjamanController extends Controller
             ->orderBy('id', 'desc')
             ->get()
             ->map(function ($loan) {
-                $email = $loan->anggota->user->email ?? User::where('nik', $loan->anggota->nik)->value('email');
+                // Hanya email akun yang sudah ditautkan; tidak mencari akun lain berdasarkan NIK.
+                $email = $loan->anggota->user->email ?? null;
                 $tenor = (int) $loan->tenor;
                 $paid = (int) $loan->jumlah_cicilan_dibayar;
                 $remainingMonths = max(0, $tenor - $paid);
@@ -177,6 +177,7 @@ class PinjamanController extends Controller
 
         $data = $request->validate([
             'persen_bunga' => ['required', 'numeric', 'min:0', 'max:100'],
+            'alasan_bunga' => ['nullable', 'string', 'max:500'],
             'potongan_admin' => ['nullable', 'integer', 'min:0'],
             'bukti_potongan' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
@@ -184,6 +185,15 @@ class PinjamanController extends Controller
         $tenor = (int) $pinjaman->tenor;
         $persen = (float) $data['persen_bunga'];
         $potongan = (int) ($data['potongan_admin'] ?? 0);
+
+        // Bunga mengikuti tarif kategori; penyesuaian wajib disertai alasan yang tercatat di log aktivitas.
+        $kategoriBunga = $pinjaman->kategori_debitur ?: ($pinjaman->anggota?->kategoriBunga() ?? 'Pegawai');
+        $persenDefault = PengaturanBunga::persenUntuk($kategoriBunga);
+        $alasanBunga = trim((string) ($data['alasan_bunga'] ?? ''));
+        $bungaDisesuaikan = abs($persen - $persenDefault) > 0.0001;
+        if ($bungaDisesuaikan && $alasanBunga === '') {
+            return redirect()->back()->with('error', 'Bunga ' . $persen . '% berbeda dari tarif kategori ' . $kategoriBunga . ' (' . $persenDefault . '%). Isi alasan penyesuaian bunga.');
+        }
         $totalBunga = (int) round($pinjaman->nominal_pinjaman * ($persen / 100) * $tenor);
 
         if ($potongan > $pinjaman->nominal_pinjaman) {
@@ -229,6 +239,7 @@ class PinjamanController extends Controller
             $before,
             $pinjaman->fresh()->toArray(),
             'Admin menyetujui pinjaman #' . $pinjaman->id . ' (bunga ' . $persen . '%/bln, potongan Rp' . number_format($potongan, 0, ',', '.') . ').'
+                . ($bungaDisesuaikan ? ' Penyesuaian bunga dari tarif ' . $persenDefault . '%: ' . $alasanBunga : '')
         );
 
         return redirect()->route('koperasi.pinjaman.index')->with('success', 'Pinjaman #' . $pinjaman->id . ' berhasil disetujui dan kini aktif.');
@@ -321,7 +332,13 @@ class PinjamanController extends Controller
         $data = $request->validate([
             'tanggal_pembayaran' => 'required|date',
             'tipe' => 'nullable|in:cicilan,pelunasan',
-            'bukti_transfer' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            // Nomor cicilan yang dilihat admin saat membuka form: mencegah cicilan yang sama tercatat dua kali.
+            'cicilan_ke' => 'nullable|required_unless:tipe,pelunasan|integer|min:1',
+            // Setiap pembayaran wajib didukung bukti (sesuai form).
+            'bukti_transfer' => 'required|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'cicilan_ke.required_unless' => 'Nomor cicilan tidak terbaca. Muat ulang halaman lalu coba lagi.',
+            'bukti_transfer.required' => 'Bukti pembayaran wajib diunggah.',
         ]);
 
         if ($pinjaman->status === 'Lunas') {
@@ -332,15 +349,20 @@ class PinjamanController extends Controller
             return redirect()->back()->with('error', 'Pembayaran hanya dapat dicatat untuk pinjaman berstatus Aktif atau Menunggak.');
         }
 
-        $buktiPath = $request->hasFile('bukti_transfer')
-            ? $request->file('bukti_transfer')->store('bukti-pembayaran', 'local')
-            : null;
+        $buktiPath = $request->file('bukti_transfer')->store('bukti-pembayaran', 'local');
 
         $tipe = $data['tipe'] ?? 'cicilan';
+        $errorMsg = null;
 
         if ($tipe === 'pelunasan') {
-            DB::transaction(function () use ($pinjaman, $buktiPath, $data) {
+            DB::transaction(function () use ($pinjaman, $buktiPath, $data, &$errorMsg) {
                 $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+                // Periksa ulang di dalam kunci: permintaan bersamaan tidak boleh melunasi dua kali.
+                if (!in_array($locked->status, ['Aktif', 'Menunggak'], true) || (int) $locked->sisa_pinjaman <= 0) {
+                    $errorMsg = 'Pinjaman ini sudah lunas atau tidak lagi dapat menerima pembayaran.';
+                    return;
+                }
+
                 $before = $locked->toArray();
                 $dibayar = (int) $locked->sisa_pinjaman;
                 $denda = min((int) $locked->denda, $dibayar);
@@ -351,7 +373,7 @@ class PinjamanController extends Controller
                     'denda' => 0,
                     'status' => 'Lunas',
                     'tanggal_pelunasan' => now()->toDateString(),
-                    'bukti_transfer' => $buktiPath ?? $locked->bukti_transfer,
+                    'bukti_transfer' => $buktiPath,
                     'diperbarui_oleh' => auth()->id(),
                 ]);
 
@@ -359,13 +381,23 @@ class PinjamanController extends Controller
                 AuditService::catat('pelunasan_pinjaman', $locked->fresh(), $before, $locked->fresh()->toArray(), 'Admin mencatat pelunasan dipercepat pinjaman #' . $locked->id . '.');
             });
 
+            if ($errorMsg) {
+                Storage::disk('local')->delete($buktiPath);
+                return redirect()->back()->with('error', $errorMsg);
+            }
+
             return redirect()->route('koperasi.pinjaman.index')
                 ->with('success', 'Pelunasan dipercepat berhasil dicatat. Pinjaman #' . $pinjaman->id . ' telah lunas.');
         }
 
-        $errorMsg = null;
         DB::transaction(function () use ($pinjaman, $buktiPath, $data, &$errorMsg) {
             $locked = Pinjaman::lockForUpdate()->findOrFail($pinjaman->id);
+
+            if (!in_array($locked->status, ['Aktif', 'Menunggak'], true)) {
+                $errorMsg = 'Pinjaman ini sudah lunas atau tidak lagi dapat menerima pembayaran.';
+                return;
+            }
+
             $remainingMonths = $locked->tenor - $locked->jumlah_cicilan_dibayar;
 
             if ($remainingMonths <= 0) {
@@ -373,11 +405,18 @@ class PinjamanController extends Controller
                 return;
             }
 
+            $cicilanBerikutnya = (int) $locked->jumlah_cicilan_dibayar + 1;
+            if ((int) $data['cicilan_ke'] !== $cicilanBerikutnya) {
+                $errorMsg = 'Cicilan ke-' . (int) $data['cicilan_ke'] . ' sudah tercatat sebelumnya (kemungkinan dikirim dua kali). '
+                    . 'Cicilan berikutnya adalah ke-' . $cicilanBerikutnya . '. Muat ulang halaman sebelum mencatat pembayaran lagi.';
+                return;
+            }
+
             // Sisa pinjaman sudah termasuk denda berjalan. Cicilan pokok+bunga dihitung tanpa denda,
             // lalu denda yang tertagih ikut dibayar sehingga benar-benar keluar dari sisa pinjaman.
             $denda = (int) $locked->denda;
             $nominalCicilan = (int) round(($locked->sisa_pinjaman - $denda) / $remainingMonths);
-            $newDibayar = $locked->jumlah_cicilan_dibayar + 1;
+            $newDibayar = $cicilanBerikutnya;
             $newSisa = max(0, (int) $locked->sisa_pinjaman - $nominalCicilan - $denda);
             $newStatus = ($newDibayar >= $locked->tenor || $newSisa <= 0) ? 'Lunas' : 'Aktif';
             $before = $locked->toArray();
@@ -388,7 +427,7 @@ class PinjamanController extends Controller
                 'denda' => 0,
                 'status' => $newStatus,
                 'tanggal_pelunasan' => $newStatus === 'Lunas' ? now()->toDateString() : $locked->tanggal_pelunasan,
-                'bukti_transfer' => $buktiPath ?? $locked->bukti_transfer,
+                'bukti_transfer' => $buktiPath,
                 'diperbarui_oleh' => auth()->id(),
             ]);
 
@@ -408,6 +447,7 @@ class PinjamanController extends Controller
         });
 
         if ($errorMsg) {
+            Storage::disk('local')->delete($buktiPath);
             return redirect()->back()->with('error', $errorMsg);
         }
 
@@ -421,7 +461,7 @@ class PinjamanController extends Controller
         ]);
 
         $pinjaman->load(['anggota.user']);
-        $targetEmail = $pinjaman->anggota->user->email ?? User::where('nik', $pinjaman->anggota->nik)->value('email');
+        $targetEmail = $pinjaman->anggota->user->email ?? null;
 
         if (empty($targetEmail) || !filter_var($targetEmail, FILTER_VALIDATE_EMAIL)) {
             return response()->json([

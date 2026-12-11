@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Koperasi\Api;
 use App\Enums\User\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\Koperasi\AnggotaKoperasi;
+use App\Models\Koperasi\PengaturanBunga;
 use App\Models\Koperasi\Pinjaman;
 use App\Services\Koperasi\AuditService;
 use App\Services\Koperasi\LedgerService;
@@ -104,6 +105,22 @@ class PinjamanController extends Controller
         ], 201);
     }
 
+    /**
+     * Transisi status yang sah lewat API. Status akhir (Lunas, Ditolak, Dibatalkan) tidak dapat diubah lagi;
+     * Lunas hanya tercapai bila sisa pinjaman sudah 0 (melalui pencatatan pembayaran/pelunasan).
+     */
+    private const TRANSISI_STATUS = [
+        'Pengajuan' => ['Disetujui', 'Ditolak', 'Dibatalkan', 'Aktif'],
+        'Disetujui' => ['Aktif', 'Dibatalkan'],
+        'Aktif' => ['Menunggak', 'Lunas'],
+        'Menunggak' => ['Aktif', 'Lunas'],
+        'Lunas' => [],
+        'Ditolak' => [],
+        'Dibatalkan' => [],
+    ];
+
+    private const STATUS_BELUM_DICAIRKAN = ['Pengajuan', 'Disetujui'];
+
     public function update(Request $request, Pinjaman $pinjaman)
     {
         $data = $request->validate([
@@ -114,15 +131,49 @@ class PinjamanController extends Controller
             'status' => ['required', 'in:Pengajuan,Disetujui,Ditolak,Aktif,Menunggak,Lunas,Dibatalkan'],
         ]);
 
-        if ($pinjaman->jumlah_cicilan_dibayar > 0 && ($data['nominal_pinjaman'] != $pinjaman->nominal_pinjaman || $data['tenor'] != $pinjaman->tenor)) {
-            return response()->json(['message' => 'Pinjaman yang telah dicicil tidak dapat diubah nominal atau tenor.'], 422);
-        }
+        $error = null;
+        $before = null;
 
-        $before = $pinjaman->toArray();
-
-        DB::transaction(function () use ($pinjaman, $data) {
-            $oldStatus = $pinjaman->status;
+        DB::transaction(function () use ($pinjaman, $data, &$error, &$before) {
+            $locked = Pinjaman::with('anggota')->lockForUpdate()->findOrFail($pinjaman->id);
+            $oldStatus = (string) $locked->status;
             $newStatus = $data['status'];
+            $belumDicairkan = in_array($oldStatus, self::STATUS_BELUM_DICAIRKAN, true);
+
+            if ($newStatus !== $oldStatus && !in_array($newStatus, self::TRANSISI_STATUS[$oldStatus] ?? [], true)) {
+                $error = "Perubahan status dari {$oldStatus} ke {$newStatus} tidak diizinkan.";
+                return;
+            }
+
+            $nominalAtauTenorBerubah = (int) $data['nominal_pinjaman'] !== (int) $locked->nominal_pinjaman
+                || (int) $data['tenor'] !== (int) $locked->tenor;
+            if ($nominalAtauTenorBerubah && !$belumDicairkan) {
+                $error = 'Nominal atau tenor hanya dapat diubah sebelum pinjaman dicairkan.';
+                return;
+            }
+
+            $kategori = $locked->kategori_debitur ?: ($locked->anggota?->kategoriBunga() ?? 'Pegawai');
+            if ($nominalAtauTenorBerubah) {
+                $limit = PengaturanBunga::limitUntuk($kategori);
+                if ($limit > 0 && (int) $data['nominal_pinjaman'] > $limit) {
+                    $error = 'Nominal pinjaman melebihi limit Rp' . number_format($limit, 0, ',', '.') . " untuk kategori {$kategori}.";
+                    return;
+                }
+            }
+
+            if ($newStatus === 'Lunas' && $oldStatus !== 'Lunas' && (int) $locked->sisa_pinjaman > 0) {
+                $error = 'Pinjaman masih memiliki sisa Rp' . number_format((int) $locked->sisa_pinjaman, 0, ',', '.')
+                    . '. Status Lunas hanya dapat dicapai melalui pencatatan pembayaran atau pelunasan.';
+                return;
+            }
+
+            $aktivasi = $newStatus === 'Aktif' && $belumDicairkan;
+            if ($aktivasi && $locked->status_persetujuan !== 'Disetujui') {
+                $error = 'Pinjaman harus disetujui terlebih dahulu melalui endpoint approval sebelum diaktifkan.';
+                return;
+            }
+
+            $before = $locked->toArray();
 
             $updateData = [
                 'nominal_pinjaman' => $data['nominal_pinjaman'],
@@ -130,28 +181,47 @@ class PinjamanController extends Controller
                 'tanggal_pengajuan' => $data['tanggal_pengajuan'],
                 'keterangan' => $data['keterangan'] ?? null,
                 'status' => $newStatus,
+                'diperbarui_oleh' => auth()->id(),
             ];
 
-            if ($newStatus === 'Aktif' && $oldStatus !== 'Aktif') {
+            if ($belumDicairkan && !$aktivasi) {
+                // Belum dicairkan: sisa pinjaman mengikuti nominal.
                 $updateData['sisa_pinjaman'] = $data['nominal_pinjaman'];
             }
 
-            $pinjaman->update($updateData);
+            if ($aktivasi) {
+                // Bunga mengikuti pengaturan bunga kategori debitur, sama seperti alur web.
+                $persen = PengaturanBunga::persenUntuk($kategori);
+                $totalBunga = (int) round((int) $data['nominal_pinjaman'] * ($persen / 100) * (int) $data['tenor']);
+                $updateData += [
+                    'kategori_debitur' => $kategori,
+                    'persentase_bunga' => $persen,
+                    'total_bunga' => $totalBunga,
+                    'sisa_pinjaman' => (int) $data['nominal_pinjaman'] + $totalBunga,
+                    'tanggal_pencairan' => now(),
+                ];
+            }
 
-            if ($newStatus === 'Aktif' && $oldStatus !== 'Aktif') {
-                LedgerService::catat(
-                    $pinjaman,
-                    'PENCAIRAN_PINJAMAN',
-                    'KELUAR',
-                    $pinjaman->nominal_pinjaman,
-                    $pinjaman->anggota_id,
-                    'PJC-' . str_pad((string) $pinjaman->id, 6, '0', STR_PAD_LEFT),
-                    $pinjaman->keterangan
-                );
+            if ($newStatus === 'Ditolak' && $oldStatus !== 'Ditolak') {
+                $updateData['status_persetujuan'] = 'Ditolak';
+            }
+
+            if ($newStatus === 'Dibatalkan' && $oldStatus !== 'Dibatalkan') {
+                $updateData['dibatalkan_pada'] = now();
+            }
+
+            $locked->update($updateData);
+
+            if ($aktivasi) {
+                LedgerService::catatPencairanPinjaman($locked->fresh());
             }
         });
 
-        AuditService::catat('ubah_pinjaman', $pinjaman, $before, $pinjaman->fresh()->toArray());
+        if ($error) {
+            return response()->json(['message' => $error], 422);
+        }
+
+        AuditService::catat('ubah_pinjaman', $pinjaman->fresh(), $before, $pinjaman->fresh()->toArray());
 
         return response()->json(['data' => $pinjaman->fresh('anggota')]);
     }
@@ -207,6 +277,11 @@ class PinjamanController extends Controller
 
         if ($pinjaman->jumlah_cicilan_dibayar > 0) {
             return response()->json(['message' => 'Pinjaman yang telah memiliki pembayaran tidak dapat dibatalkan.'], 422);
+        }
+
+        // Pinjaman yang sudah dicairkan tidak dapat dibatalkan tanpa jurnal pembalik.
+        if (!in_array($pinjaman->status, self::STATUS_BELUM_DICAIRKAN, true)) {
+            return response()->json(['message' => 'Hanya pinjaman yang belum dicairkan (Pengajuan/Disetujui) yang dapat dibatalkan.'], 422);
         }
 
         $before = $pinjaman->toArray();

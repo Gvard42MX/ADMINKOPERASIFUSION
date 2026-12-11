@@ -44,6 +44,12 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | Paksa semua URL memakai HTTPS (server live). Bila aktif, cookie sesi juga
+    | otomatis ditandai Secure kecuali SESSION_SECURE_COOKIE diisi lain.
+    */
+    'force_https' => (bool) env('APP_FORCE_HTTPS', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

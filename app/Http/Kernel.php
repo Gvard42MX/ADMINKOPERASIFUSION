@@ -21,6 +21,7 @@ class Kernel extends HttpKernel
         \Illuminate\Foundation\Http\Middleware\ValidatePostSize::class,
         \App\Http\Middleware\TrimStrings::class,
         \Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull::class,
+        \App\Http\Middleware\SecurityHeaders::class,
     ];
 
     /**
@@ -78,5 +79,6 @@ class Kernel extends HttpKernel
         'role' => \App\Http\Middleware\CheckRole::class,
         'api.koperasi_token' => \App\Http\Middleware\Koperasi\ApiTokenAuthentication::class,
         'api.koperasi_role' => \App\Http\Middleware\Koperasi\ApiRoleMiddleware::class,
+        'no_duplicate' => \App\Http\Middleware\PreventDuplicateSubmission::class,
     ];
 }

@@ -189,16 +189,20 @@ class RegisterController extends Controller
             return redirect()->route('register')->with('error', 'Akun tidak ditemukan. Silakan registrasi kembali.');
         }
 
-        DB::transaction(function () use ($user, $verification) {
+        $menungguPenautan = false;
+
+        DB::transaction(function () use ($user, $verification, &$menungguPenautan) {
             $user->update(['email_verified_at' => now()]);
 
             if ($user->role === UserRole::ANGGOTA_KOPERASI->value && !$user->anggota) {
-                $existingByNik = $user->nik
-                    ? AnggotaKoperasi::where('nik', $user->nik)->whereNull('user_id')->first()
-                    : null;
+                // OTP hanya membuktikan kepemilikan email, bukan kepemilikan NIK. Bila NIK sudah
+                // tercatat pada data anggota, akun TIDAK ditautkan otomatis (mencegah pengambilalihan
+                // data anggota lain). Penautan dilakukan saat admin menyetujui verifikasi identitas.
+                $nikSudahTercatat = $user->nik
+                    && AnggotaKoperasi::where('nik', $user->nik)->exists();
 
-                if ($existingByNik) {
-                    $existingByNik->update(['user_id' => $user->id]);
+                if ($nikSudahTercatat) {
+                    $menungguPenautan = true;
                 } else {
                     $lastAnggota = AnggotaKoperasi::whereNotNull('id_anggota')
                         ->where('id_anggota', 'like', 'AGT-%')
@@ -229,13 +233,23 @@ class RegisterController extends Controller
             $verification->delete();
         });
 
-        AuditService::catat('registrasi_anggota', $user, null, ['email' => $user->email], 'Anggota koperasi memverifikasi email dan mengaktifkan akun.');
+        AuditService::catat(
+            $menungguPenautan ? 'registrasi_anggota_menunggu_penautan' : 'registrasi_anggota',
+            $user,
+            null,
+            ['email' => $user->email],
+            $menungguPenautan
+                ? 'Anggota koperasi memverifikasi email. NIK sudah tercatat pada data anggota; penautan menunggu verifikasi identitas oleh admin.'
+                : 'Anggota koperasi memverifikasi email dan mengaktifkan akun.'
+        );
 
         session()->forget(['register_email', 'register_otp_sent_at']);
 
         return redirect()
             ->route('login')
-            ->with('success', 'Email berhasil diverifikasi. Silakan login dengan akun Anda.');
+            ->with('success', $menungguPenautan
+                ? 'Email berhasil diverifikasi. NIK Anda sudah tercatat sebagai anggota koperasi: setelah login, unggah KTP melalui menu Profil > Verifikasi Identitas agar admin dapat menautkan data keanggotaan ke akun Anda.'
+                : 'Email berhasil diverifikasi. Silakan login dengan akun Anda.');
     }
 
     public function resendRegisterOtp(Request $request)

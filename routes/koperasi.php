@@ -58,7 +58,7 @@ Route::prefix('koperasi')
                 Route::get('/print', 'print')->middleware('check_access:koperasi_simpanan.read')->name('print');
                 Route::get('/download-pdf', 'downloadPdf')->middleware('check_access:koperasi_simpanan.read')->name('downloadPdf');
                 Route::post('/import', 'import')->middleware('check_access:koperasi_simpanan.write')->name('import');
-                Route::post('/', 'store')->middleware('check_access:koperasi_simpanan.write')->name('store');
+                Route::post('/', 'store')->middleware(['check_access:koperasi_simpanan.write', 'no_duplicate'])->name('store');
                 Route::get('/{transaction}', 'show')->middleware('check_access:koperasi_simpanan.read')->name('show');
                 Route::put('/{transaction}', 'update')->middleware('check_access:koperasi_simpanan.write')->name('update');
             });
@@ -75,7 +75,7 @@ Route::prefix('koperasi')
                 Route::post('/', 'store')->middleware('check_access:koperasi_pinjaman.write')->name('store');
                 Route::post('/{pinjaman}/acc', 'acc')->middleware('check_access:koperasi_pinjaman.write')->name('acc');
                 Route::post('/{pinjaman}/tolak', 'tolak')->middleware('check_access:koperasi_pinjaman.write')->name('tolak');
-                Route::post('/{pinjaman}/bayar', 'bayar')->middleware('check_access:koperasi_pinjaman.write')->name('bayar');
+                Route::post('/{pinjaman}/bayar', 'bayar')->middleware(['check_access:koperasi_pinjaman.write', 'no_duplicate'])->name('bayar');
                 Route::post('/{pinjaman}/kirim-notifikasi', 'kirimNotifikasi')->middleware('check_access:koperasi_pinjaman.write')->name('kirimNotifikasi');
                 Route::get('/{pinjaman}/bukti-transfer', 'buktiTransfer')->name('bukti-transfer');
                 Route::get('/{pinjaman}/bukti-potongan', 'buktiPotongan')->name('bukti-potongan');
@@ -89,7 +89,7 @@ Route::prefix('koperasi')
             ->group(function () {
                 Route::get('/', 'index')->middleware('check_access:koperasi_pelunasan.read')->name('index');
                 Route::get('/{pinjaman}', 'show')->middleware('check_access:koperasi_pelunasan.read')->name('show');
-                Route::post('/{pinjaman}', 'store')->middleware('check_access:koperasi_pelunasan.write')->name('store');
+                Route::post('/{pinjaman}', 'store')->middleware(['check_access:koperasi_pelunasan.write', 'no_duplicate'])->name('store');
             });
 
         // Kas Usaha
@@ -189,14 +189,14 @@ Route::prefix('koperasi')
                 Route::get('/dashboard', [MemberPortalController::class, 'dashboard'])->name('dashboard');
                 Route::get('/simpanan', [MemberPortalController::class, 'simpanan'])->name('simpanan');
                 Route::post('/simpanan', [ApiSimpananController::class, 'customerStore'])
-                    ->middleware('check_access:koperasi_member.write')
+                    ->middleware(['check_access:koperasi_member.write', 'no_duplicate'])
                     ->name('simpanan.store');
                 Route::get('/pinjaman', [MemberPortalController::class, 'pinjaman'])->name('pinjaman');
                 Route::post('/pinjaman', [MemberPortalController::class, 'storePinjaman'])
-                    ->middleware('check_access:koperasi_member.write')
+                    ->middleware(['check_access:koperasi_member.write', 'no_duplicate'])
                     ->name('pinjaman.store');
                 Route::post('/pinjaman/{pinjaman}/bayar', [MemberPortalController::class, 'bayarPinjaman'])
-                    ->middleware('check_access:koperasi_member.write')
+                    ->middleware(['check_access:koperasi_member.write', 'no_duplicate'])
                     ->name('pinjaman.bayar');
                 Route::get('/riwayat', [MemberPortalController::class, 'riwayat'])->name('riwayat');
                 Route::get('/profil', [MemberPortalController::class, 'profil'])->name('profil');
