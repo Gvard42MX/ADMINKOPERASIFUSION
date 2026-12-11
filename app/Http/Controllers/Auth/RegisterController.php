@@ -279,11 +279,18 @@ class RegisterController extends Controller
             return redirect()->route('register')->with('error', 'Sesi registrasi sudah berakhir. Silakan registrasi kembali.');
         }
 
+        $emailKey = 'register-otp-resend:' . strtolower(trim($email));
+        if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($emailKey, 1)) {
+            return back()->with('error', 'Kode OTP baru saja dikirim. Tunggu 60 detik sebelum meminta ulang.');
+        }
+
         // Carbon 3: diffInSeconds() bertanda (signed), jadi hitung dari waktu kirim ke sekarang.
         $lastSentAt = session('register_otp_sent_at');
         if ($lastSentAt && \Illuminate\Support\Carbon::parse($lastSentAt)->addSeconds(60)->isFuture()) {
             return back()->with('error', 'Kode OTP baru saja dikirim. Tunggu 60 detik sebelum meminta ulang.');
         }
+
+        \Illuminate\Support\Facades\RateLimiter::hit($emailKey, 60);
 
         $user = User::where('email', $email)->first();
         if (!$user) {

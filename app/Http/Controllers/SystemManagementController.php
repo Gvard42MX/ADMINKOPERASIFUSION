@@ -950,11 +950,17 @@ class SystemManagementController extends Controller
             return false;
         }
 
+        $addresses = gethostbynamel($host) ?: [$host];
+        foreach ($addresses as $address) {
+            if (str_starts_with($address, '169.254.') || str_starts_with(strtolower($address), 'fe80:')) {
+                return false;
+            }
+        }
+
         if ((bool) config('system_management.api_tester.allow_private_network', false)) {
             return true;
         }
 
-        $addresses = gethostbynamel($host) ?: [$host];
         foreach ($addresses as $address) {
             if (filter_var(
                 $address,

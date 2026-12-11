@@ -26,7 +26,7 @@ class SecurityHeaders
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             // Mikrofon tetap diizinkan untuk origin sendiri (voice note di Diskusi).
             'Permissions-Policy' => 'camera=(), microphone=(self), geolocation=(), payment=(), usb=()',
-            'Content-Security-Policy' => "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",
+            'Content-Security-Policy' => "frame-ancestors 'self'; base-uri 'self'; object-src 'none'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com https://cdn.tailwindcss.com https://cdn.sheetjs.com",
         ];
 
         foreach ($bawaan as $nama => $nilai) {
