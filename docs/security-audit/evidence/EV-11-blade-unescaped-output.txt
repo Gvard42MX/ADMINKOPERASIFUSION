@@ -1,0 +1,9 @@
+# EV-11 Unescaped Blade output ({!! !!}) inventory (static). Total occurrences:
+40
+## Occurrences that are NOT pure translation strings (reviewed individually):
+resources/views/admin/blast/recipients/general.blade.php:746:                                <td>{!! $recipient->catatan ? nl2br(e($recipient->catatan)) : '<span class="general-muted">-</span>' !!}</t
+resources/views/asset-management/qr-code.blade.php:297:                {!! $qr_svg !!}
+resources/views/auth/login.blade.php:406:                {!! str_replace(':app', '<strong>' . e(__('app.app_name')) . '</strong>', e(__('app.auth.ready'))) !!}
+resources/views/emails/blast.blade.php:4:<p>{!! nl2br(e($messageContent)) !!}</p>
+resources/views/finance/general-ledger.blade.php:1572:            {!! $isCombinedSource
+resources/views/layouts/app.blade.php:92:        <style id="system-cms-custom-css">{!! $systemCmsCss !!}</style>

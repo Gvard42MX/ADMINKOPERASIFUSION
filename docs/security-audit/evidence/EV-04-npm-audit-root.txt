@@ -1,0 +1,24 @@
+# EV-04 npm audit, root package (package-lock only, run 2026-12-11)
+## production dependencies only (--omit=dev)
+found 0 vulnerabilities
+
+## including devDependencies
+axios  1.0.0 - 1.19.0
+Severity: high
+esbuild  <=0.24.2
+Severity: moderate
+follow-redirects  <=1.15.11
+Severity: moderate
+form-data  4.0.0 - 4.0.5
+Severity: high
+nanoid  <=3.3.17
+Severity: high
+picomatch  <=2.3.1
+Severity: high
+postcss  <=8.5.22
+Severity: high
+rollup  3.0.0 - 3.29.5
+Severity: high
+source-map-js  1.0.0 - 1.2.1
+Severity: high
+11 vulnerabilities (1 low, 2 moderate, 8 high)

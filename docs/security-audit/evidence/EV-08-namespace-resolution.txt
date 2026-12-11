@@ -1,0 +1,5 @@
+# EV-08 Namespace resolution in UserManagementController::updatePassword
+3:namespace App\Http\Controllers\User;
+151:            'password' => ['required', 'string', 'min:8', Rule::notIn(App\Support\DefaultPassword::all())],
+class_exists("App\\Http\\Controllers\\User\\App\\Support\\DefaultPassword") = false
+class_exists("App\\Support\\DefaultPassword") = true

@@ -1,0 +1,31 @@
+# EV-02 Route inventory (php artisan route:list --json, analysed 2026-12-11)
+# Routes whose middleware contains neither Authenticate nor ApiTokenAuthentication:
+total routes: 400
+
+GET|HEAD   //  => web
+POST       /_ignition/execute-solution  => Spatie\LaravelIgnition\Http\Middleware\RunnableSolutionsEnabled
+GET|HEAD   /_ignition/health-check  => Spatie\LaravelIgnition\Http\Middleware\RunnableSolutionsEnabled
+POST       /_ignition/update-config  => Spatie\LaravelIgnition\Http\Middleware\RunnableSolutionsEnabled
+GET|HEAD   /announcement/track/{token}  => web
+POST       /api/v1/tokens  => api,Illuminate\Routing\Middleware\ThrottleRequests:api-token
+GET|HEAD   /assets/{id}  => web,App\Http\Middleware\RedirectLegacyAssetHost
+GET|HEAD   /captcha  => web
+POST       /locale/{locale}  => web
+POST       /maintenance-report/submit  => web,App\Http\Middleware\RedirectLegacyAssetHost,Illuminate\Routing\Middleware\ThrottleRequests:public-maintenance-submission
+GET|HEAD   /reset-password/{token}  => web
+GET|HEAD   /sanctum/csrf-cookie  => web
+
+# Middleware on selected sensitive routes:
+POST /admin/blast/whatsapp/gateway-devices/reset => web, App\Http\Middleware\Authenticate, App\Http\Middleware\AccessCheck:admin_blast.read
+PUT /api/v1/cicilan/{pembayaran} => api, App\Http\Middleware\Koperasi\ApiTokenAuthentication, App\Http\Middleware\Koperasi\ApiRoleMiddleware:admin
+PUT /api/v1/pinjaman/{pinjaman} => api, App\Http\Middleware\Koperasi\ApiTokenAuthentication, App\Http\Middleware\Koperasi\ApiRoleMiddleware:admin
+GET|HEAD /api/v1/pinjaman/{pinjaman}/cicilan => api, App\Http\Middleware\Koperasi\ApiTokenAuthentication, App\Http\Middleware\Koperasi\ApiRoleMiddleware:admin
+POST /api/v1/pinjaman/{pinjaman}/cicilan => api, App\Http\Middleware\Koperasi\ApiTokenAuthentication, App\Http\Middleware\Koperasi\ApiRoleMiddleware:admin, App\Http\Middleware\PreventDuplicateSubmission
+POST /koperasi/laporan/kirim-email => web, App\Http\Middleware\Authenticate, App\Http\Middleware\AccessCheck:koperasi_laporan.read, Illuminate\Routing\Middleware\ThrottleRequests:email-relay
+GET|HEAD /koperasi/pinjaman/{pinjaman}/bukti-transfer => web, App\Http\Middleware\Authenticate
+GET|HEAD /koperasi/profile => web, App\Http\Middleware\Authenticate
+PUT /koperasi/profile => web, App\Http\Middleware\Authenticate
+GET|HEAD /koperasi/verifikasi/{verifikasi}/unduh => web, App\Http\Middleware\Authenticate
+POST /system-management/api-tester/send => web, App\Http\Middleware\Authenticate, App\Http\Middleware\EnsureSystemManagement
+GET|HEAD /user-database/{id} => web, App\Http\Middleware\Authenticate, App\Http\Middleware\AccessCheck:user_management.read
+DELETE /user-database/{id} => web, App\Http\Middleware\Authenticate, App\Http\Middleware\AccessCheck:user_management.read, App\Http\Middleware\AccessCheck:user_management.delete

@@ -1,0 +1,27 @@
+# EV-15 Local .env review (REDACTED: secret values never printed; hostnames omitted)
+APP_ENV=local
+APP_KEY=<redacted:set>
+APP_DEBUG=true
+ALLOW_DEFAULT_PASSWORD_LOGIN=<redacted:set>
+LOG_CHANNEL=stack
+LOG_LEVEL=debug
+DB_USERNAME=<redacted:set>
+CACHE_DRIVER=file
+QUEUE_CONNECTION=database
+SESSION_DRIVER=file
+SESSION_LIFETIME=120
+MAIL_MAILER=smtp
+MAIL_PORT=465
+MAIL_ENCRYPTION=ssl
+SYSTEM_ACCESS_AUDIT_ENABLED=true
+AI_FEATURE_BUILDER_TOKEN=<redacted:empty>
+AI_FEATURE_EXECUTOR_TOKEN=<redacted:empty>
+SYSTEM_API_TESTER_ALLOW_PRIVATE_NETWORK=true
+WHATSAPP_PROVIDER=wablas
+WHATSAPP_GATEWAY_API_KEY=<redacted:empty>
+WHATSAPP_GATEWAY_API_KEY_HEADER=<redacted:set>
+KOPERASI_ADMIN_INITIAL_PASSWORD=<redacted:set>
+APP_FORCE_HTTPS present: 0
+SESSION_SECURE_COOKIE present: 0
+whatsapp-gateway/.env present: no
+whatsapp-gateway/.env.example API_KEY value: EMPTY

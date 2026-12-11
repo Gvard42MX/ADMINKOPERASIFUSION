@@ -1,0 +1,13 @@
+# EV-12 Third-party browser scripts and SRI (static)
+resources/views/admin/blast/whatsapp.blade.php:1190:<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"
+resources/views/auth/register.blade.php:14:<script src="https://unpkg.com/lucide@latest"
+resources/views/auth/verify-otp.blade.php:14:<script src="https://unpkg.com/lucide@latest"
+resources/views/koperasi/layouts/app.blade.php:31:<script src="https://cdn.tailwindcss.com"
+resources/views/koperasi/layouts/app.blade.php:54:<script src="https://cdn.jsdelivr.net/npm/chart.js"
+resources/views/koperasi/layouts/app.blade.php:55:<script src="https://unpkg.com/lucide@latest"
+
+integrity= attributes found in views:
+0
+
+CSP header value (app/Http/Middleware/SecurityHeaders.php):
+29:            'Content-Security-Policy' => "frame-ancestors 'self'; base-uri 'self'; object-src 'none'",

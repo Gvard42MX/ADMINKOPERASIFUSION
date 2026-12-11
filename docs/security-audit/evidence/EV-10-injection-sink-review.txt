@@ -1,0 +1,28 @@
+# EV-10 Raw SQL review (static). All raw-SQL call sites in app/ routes/ database/seeders
+$ grep -rnE 'DB::(raw|select|statement|unprepared|insert|update|delete)\(|->(whereRaw|selectRaw|orderByRaw|havingRaw|groupByRaw)\(' app routes database/seeders | wc -l
+74
+
+## Call sites that interpolate a PHP variable (reviewed manually; all constant strings or bound parameters):
+app/Http/Controllers/Finance/FinanceInvoiceController.php:495:                $query->whereRaw('1 = 0');
+app/Http/Controllers/Finance/FinanceReportController.php:186:            $query->whereRaw('1 = 0');
+app/Http/Controllers/Koperasi/Api/SimpananController.php:87:            'harian' => $query->selectRaw("DATE(tanggal_transaksi) AS tanggal, {$sumExpr}")
+app/Http/Controllers/Koperasi/Api/SimpananController.php:89:            'mingguan' => $query->selectRaw("YEARWEEK(tanggal_transaksi, 1) AS minggu, {$sumExpr}")
+app/Http/Controllers/Koperasi/Api/SimpananController.php:91:            'bulanan' => $query->selectRaw("YEAR(tanggal_transaksi) AS tahun, MONTH(tanggal_transaksi) AS bula
+app/Http/Controllers/Koperasi/Api/SimpananController.php:93:            'triwulan' => $query->selectRaw("YEAR(tanggal_transaksi) AS tahun, QUARTER(tanggal_transaksi) AS t
+app/Http/Controllers/Koperasi/Api/SimpananController.php:95:            'tahunan' => $query->selectRaw("YEAR(tanggal_transaksi) AS tahun, {$sumExpr}")
+app/Models/BlastEmailAccount.php:224:            $updates['daily_sent_count'] = DB::raw('daily_sent_count + 1');
+app/Models/BlastEmailAccount.php:226:            $updates['daily_failed_count'] = DB::raw('daily_failed_count + 1');
+app/Models/User.php:64:            ->whereRaw('CAST(tokenable_id AS CHAR) = ?', [(string) $this->getKey()])
+app/Repositories/Finance/FinanceReportRepository.php:248:            return $query->whereRaw('1 = 0');
+app/Services/Asset/AssetService.php:2366:        $statistics = Asset::select('unit', DB::raw('count(*) as total_assets'))
+app/Services/Blast/TunggakanMessageContextService.php:134:            ->whereRaw('LOWER(TRIM(nama_murid)) = ?', [$normalizedNama])
+app/Services/Blast/TunggakanMessageContextService.php:137:                fn ($query) => $query->whereRaw('LOWER(TRIM(kelas)) = ?', [$normalizedKelas])
+app/Services/Finance/FinanceGeneralLedgerService.php:959:            $query->havingRaw(
+app/Services/Finance/FinancialStatementService.php:585:            $query->selectRaw('NULL as category_id');
+app/Services/Finance/FinancialStatementService.php:591:            $query->selectRaw('NULL as category_name');
+app/Services/Finance/FinancialStatementService.php:689:            return $query->whereRaw('1 = 0');
+app/Services/Finance/TunggakanService.php:922:            ->whereRaw('LOWER(TRIM(nama_murid)) = ?', [$nameKey])
+app/Services/Finance/TunggakanService.php:926:            $query->whereRaw('LOWER(TRIM(kelas)) = ?', [$classKey]);
+
+## Command-execution sinks (exec/shell_exec/system/passthru/proc_open/popen/eval/Process/unserialize) in app routes config:
+(none found)

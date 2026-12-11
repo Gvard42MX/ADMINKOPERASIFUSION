@@ -1,0 +1,35 @@
+# EV-13 Exception messages returned to clients (static)
+$ grep -rnE "'message' => \$e(xception)?->getMessage\(\)|'body' => \$exception->getMessage\(\)|\. \$e->getMessage\(\)" app/Http/Controllers
+app/Http/Controllers/Admin/BlastController.php:821:                'message' => $exception->getMessage() ?: 'Gateway tidak dapat dihubungi.',
+app/Http/Controllers/Admin/BlastController.php:1126:                    'message' => $exception->getMessage(),
+app/Http/Controllers/Admin/BlastRecipientController.php:1297:                ->with('error', 'Import gagal: ' . $e->getMessage());
+app/Http/Controllers/Admin/BlastRecipientController.php:1380:                ->with('error', 'Import gagal: ' . $e->getMessage());
+app/Http/Controllers/Admin/BlastRecipientController.php:1453:                ->with('error', 'Import gagal: ' . $e->getMessage());
+app/Http/Controllers/Admin/ThemeController.php:43:                'message' => $exception->getMessage(),
+app/Http/Controllers/Admin/ThemeController.php:72:                'message' => $exception->getMessage(),
+app/Http/Controllers/Asset/AssetManagementController.php:183:                'message' => $e->getMessage(),
+app/Http/Controllers/Asset/AssetManagementController.php:250:                'message' => $e->getMessage()
+app/Http/Controllers/Asset/AssetManagementController.php:267:                'message' => $e->getMessage()
+app/Http/Controllers/Asset/AssetManagementController.php:289:                'message' => $e->getMessage()
+app/Http/Controllers/Finance/FinanceStatementController.php:557:            \Illuminate\Support\Facades\Log::error('Failed to delete all general ledger entries:
+app/Http/Controllers/Finance/FinanceStatementController.php:588:            \Illuminate\Support\Facades\Log::error('Failed to delete all balance sheet rows: ' .
+app/Http/Controllers/Finance/FinanceStatementController.php:619:            \Illuminate\Support\Facades\Log::error('Failed to delete all profit loss rows: ' . $
+app/Http/Controllers/Koperasi/SimpananController.php:253:                ->with('error', 'Import gagal: ' . $e->getMessage());
+app/Http/Controllers/Report/MaintenanceNotificationRecipientController.php:42:                'message' => $exception->getMessage(),
+app/Http/Controllers/Report/MaintenanceNotificationRecipientController.php:79:                'message' => $exception->getMessage(),
+app/Http/Controllers/Report/MaintenanceReportController.php:79:                'message' => $e->getMessage()
+app/Http/Controllers/Report/MaintenanceReportController.php:96:                'message' => $e->getMessage()
+app/Http/Controllers/Report/MaintenanceReportController.php:113:                'message' => $e->getMessage()
+app/Http/Controllers/Report/MaintenanceReportController.php:130:                'message' => $e->getMessage()
+app/Http/Controllers/Report/MaintenanceReportController.php:147:                'message' => $e->getMessage()
+app/Http/Controllers/Report/MaintenanceReportController.php:225:                'message' => $e->getMessage()
+app/Http/Controllers/SystemManagementController.php:518:                'body' => $exception->getMessage(),
+app/Http/Controllers/SystemManagementController.php:616:                'body' => $exception->getMessage(),
+app/Http/Controllers/User/UserManagementController.php:83:                'message' => $e->getMessage()
+app/Http/Controllers/User/UserManagementController.php:115:                'message' => $e->getMessage()
+app/Http/Controllers/User/UserManagementController.php:135:                'message' => $e->getMessage()
+app/Http/Controllers/User/UserManagementController.php:192:                'message' => $e->getMessage()
+app/Http/Controllers/User/UserManagementController.php:209:                'message' => $e->getMessage()
+
+count:
+30

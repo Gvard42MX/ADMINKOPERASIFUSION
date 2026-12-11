@@ -1,0 +1,9 @@
+# EV-09 Unit test suite (phpunit --testsuite Unit; no DB-reset traits; one test uses in-memory SQLite)
+Configuration: C:\laragon\www\ADMINKOPERASIFUSION\phpunit.xml
+
+................SS.........NNN..........................          56 / 56 (100%)
+
+Time: 00:40.936, Memory: 62.00 MB
+
+OK, but there were issues!
+Tests: 56, Assertions: 216, PHPUnit Notices: 3, Skipped: 2.

@@ -1,0 +1,27 @@
+# EV-05 npm audit, whatsapp-gateway (package-lock only, run 2026-12-11)
+moderate  @protobufjs/utf8                 <=1.1.0 | protobufjs has overlong UTF-8 decoding (GHSA-q6x5-8v7m-xcrf)
+critical  @whiskeysockets/baileys          <=6.7.21 | Baileys has message upsert / hist sync spoofing and app state corruption when using maliciously crafted protocolMessage payload (GHSA-qvv5-jq5g-4cgg)
+high      @whiskeysockets/libsignal-node    | via protobufjs
+high      axios                            1.0.0 - 1.19.0 | Axios has a NO_PROXY Hostname Normalization Bypass that Leads to SSRF (GHSA-3p68-rc4w-qgx5); Axios: Authentication Bypass via Prototype Pollution Gadget in `validateStatus` Merge Strategy (GHSA-w9j2-pvgh-6h63)
+high      body-parser                      <=1.20.8 | body-parser vulnerable to denial of service when invalid limit value silently disables size enforcement (GHSA-v422-hmwv-36x6); body-parser vulnerable to Denial of Service via trailing bytes after a compressed request body (GHSA-27r3-jxmh-p828)
+high      brace-expansion                  3.0.0 - 5.0.11 | brace-expansion: Zero-step sequence causes process hang and memory exhaustion (GHSA-f886-m6hf-6m8v); brace-expansion: Large numeric range defeats documented `max` DoS protection (GHSA-jxxr-4gwj-5jf2)
+moderate  bullmq                           1.0.1 - 5.58.5 || 5.66.1 - 5.76.1 | via uuid
+high      engine.io                        <=6.6.12 | Socket.IO: Engine.IO Polling Transport Connection Exhaustion (GHSA-r635-g3xr-vw7x); Socket.IO: Engine.IO WebTransport SID DoS (GHSA-gr94-w7qr-f4j3)
+moderate  file-type                        20.0.0 - 21.3.1 | file-type: ZIP Decompression Bomb DoS via [Content_Types].xml entry (GHSA-j47w-4g3g-c36v)
+moderate  follow-redirects                 <=1.15.11 | follow-redirects leaks Custom Authentication Headers to Cross-Domain Redirect Targets (GHSA-r4q5-vmmm-2653)
+high      form-data                        4.0.0 - 4.0.5 | form-data: CRLF injection in form-data via unescaped multipart field names and filenames (GHSA-hmw2-7cc7-3qxx)
+moderate  minimatch                        7.0.0 - 11.0.7 | minimatch has potential denial of service via globparts amplification (GHSA-g3hv-75wg-m249); minimatch: minimatch.escape() output matches more or less than the literal input (GHSA-c859-jr93-m5j4)
+moderate  music-metadata                   <=11.15.0 | music-metadata: MP4 stsd sample-entry size==0 causes a synchronous infinite loop (DoS) — unreleased regression on master (GHSA-f94x-6692-553q); music-metadata: EBML parser trusts element lengths, allowing memory exhaustion or process abort (GHSA-5gfj-9q3v-qfp3)
+moderate  nodemon                          >=3.1.12 | via minimatch
+high      path-to-regexp                   <0.1.13 | path-to-regexp vulnerable to Regular Expression Denial of Service via multiple route parameters (GHSA-37ch-88jc-xwx2)
+high      picomatch                        <=2.3.1 | Picomatch: Method Injection in POSIX Character Classes causes incorrect Glob Matching (GHSA-3v7f-55p6-f55p); Picomatch has a ReDoS vulnerability via extglob quantifiers (GHSA-c2c7-rcm5-vvqj)
+critical  protobufjs                       <=7.6.5 | protobuf.js: Code injection through bytes field defaults in generated toObject code (GHSA-66ff-xgx4-vchm); protobuf.js: Denial of service from crafted field names in generated code (GHSA-2pr8-phx7-x9h3)
+critical  proxy-addr                       1.1.0 - 2.0.7 | proxy-addr vulnerable to IP spoofing via IPv4-mapped IPv6 trust subnet (GHSA-jqcg-44mw-7w3h)
+moderate  qs                               2.2.5 - 6.16.0 | qs has a remotely triggerable DoS: qs.stringify crashes with TypeError on null/undefined entries in comma-format arrays when encodeValuesOnly is set (GHSA-q8mj-m7cp-5q26); qs array-limit bypass via bracket-key comma parsing (GHSA-x5fp-wj9c-mxmx)
+high      sharp                            <=0.35.5-rc.1 | sharp inherited vulnerabilities in libvips: CVE-2026-33327, CVE-2026-33328, CVE-2026-35590, CVE-2026-35591 (GHSA-f88m-g3jw-g9cj); sharp: Vulnerabilities in libheif: GHSA-g89c-p67h-r497 and GHSA-2jg2-4ch7-h545 (GHSA-rgj7-g3m4-5g8c)
+moderate  socket.io-adapter                2.5.2 - 2.5.6 | via ws
+high      socket.io-parser                 4.0.0 - 4.2.6 | socket.io allows an unbounded number of binary attachments (GHSA-677m-j7p3-52f9); Socket.IO: Zero-attachment Memory Exhaustion (GHSA-2m8v-j782-fhvr)
+moderate  uuid                             <11.1.1 | uuid: Missing buffer bounds check in v3/v5/v6 when buf is provided (GHSA-w5hq-g745-h8pq)
+high      ws                               8.0.0 - 8.22.2 | ws: Uninitialized memory disclosure (GHSA-58qx-3vcg-4xpx); ws: Memory exhaustion DoS from tiny fragments and data chunks (GHSA-96hv-2xvq-fx4p)
+
+TOTALS {"info":0,"low":0,"moderate":10,"high":11,"critical":3,"total":24}

@@ -1,0 +1,39 @@
+# EV-14 Tracked files of interest (git ls-files) — secrets, data, backups
+.env.example
+.phpunit.result.cache
+composer.json.before-laravel11.bak
+composer.json.before-laravel12.bak
+composer.json.before-laravel13.bak
+composer.lock.before-laravel11.bak
+composer.lock.before-laravel12.bak
+composer.lock.before-laravel13.bak
+data/ac.csv
+docs/BUKU BESAR 2025 FIX.xlsx
+docs/LABA RUGI 2025 FIX.xlsx
+docs/LEMBAR SALDO 2025 FIX.xlsx
+docs/tsd-database-schema.csv
+resources/asset-templates/ac/LIST AC SEKRETARIAT YPIK.xlsx
+resources/asset-templates/building-infrastructure/template_kategori_bangunan_prasarana_kosong.xlsx
+resources/asset-templates/computer/LIST KOMPUTER (REV) (3).xlsx
+resources/asset-templates/electronic/template_kategori_elektronik.xlsx
+resources/asset-templates/room-inventory/template_kategori_inventaris_ruangan.xlsx
+resources/asset-templates/vehicle/template_kategori_kendaraan.xlsx
+resources/finance-templates/balance-sheet/Lembar Saldo 2025.xlsx
+resources/finance-templates/general-ledger/Rincian Buku Besar 2025.xlsx
+resources/finance-templates/profit-loss/Laba Rugi 2025.xlsx
+resources/recipient-templates/Template_karyawan.xlsx
+resources/recipient-templates/data penerima umum.xlsx
+resources/recipient-templates/recipent siswa.xlsx
+whatsapp-gateway/.env.example
+
+## .env tracked? (expect nothing)
+(not tracked)
+
+## Files ever added under an .env / key name in history:
+.env.example
+whatsapp-gateway/.env.example
+
+## Autoloaded but untracked local package:
+33:            "Silvanix\\Wablas\\": "plugin-wablas/src/",
+2:/plugin-wablas/
+plugin-wablas/ ABSENT in this working copy

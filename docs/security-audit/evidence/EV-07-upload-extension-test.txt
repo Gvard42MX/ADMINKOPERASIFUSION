@@ -1,0 +1,5 @@
+# EV-07 Stored-file extension for crafted uploads (Illuminate\Http\UploadedFile::hashName, as used by ->store())
+# Test files created only in the session scratchpad; no project files touched.
+php-content.txt => mime=text/x-php hashName ext=
+html-content.txt => mime=text/html hashName ext=html
+svg-content.txt => mime=image/svg+xml hashName ext=svg

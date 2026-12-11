@@ -1,0 +1,2 @@
+# EV-03 composer audit --locked (run 2026-12-11; queries Packagist advisory DB)
+No security vulnerability advisories found.

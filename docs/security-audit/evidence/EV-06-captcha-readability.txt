@@ -1,0 +1,4 @@
+# EV-06 CAPTCHA readability (CaptchaService::renderSvg with a known code; no session, no DB)
+$ php -r "...renderSvg(\"K7QX2\"); preg_match_all(<text>...)"
+Characters recovered from SVG <text> nodes: K7QX2
+Source: app/Services/Koperasi/CaptchaService.php:75 writes each character as plain text inside <text>.

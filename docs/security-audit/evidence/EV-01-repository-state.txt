@@ -1,0 +1,21 @@
+# EV-01 Repository state at audit start (2026-12-11)
+$ pwd
+/c/laragon/www/ADMINKOPERASIFUSION
+$ git branch --show-current
+ADMINKOPERASIFUSION
+$ git rev-parse --short HEAD
+c91884b
+$ git status   (captured at the very start of the audit, before any file was created)
+On branch ADMINKOPERASIFUSION
+Your branch is up to date with 'origin/ADMINKOPERASIFUSION'.
+nothing to commit, working tree clean
+
+$ git status --short   (captured after this evidence folder was created)
+?? docs/security-audit/
+# The only change made by the audit is the new, untracked docs/security-audit/ folder.
+$ php -v
+PHP 8.4.27 (cli) (built: Oct 20 2026 04:19:51) (ZTS Visual C++ 2022 x64)
+$ node -v
+v24.22.1
+laravel/framework (composer.lock):
+1390-            "version": "v13.46.0",
