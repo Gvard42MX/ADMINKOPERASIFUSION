@@ -98,5 +98,9 @@ return [
         'timeout' => (int) env('WHATSAPP_GATEWAY_TIMEOUT', 60),
     ],
 
+    'isbn' => [
+        'base_url' => env('ISBN_BASE_URL', 'http://127.0.0.1:8000'),
+        'admin_url' => env('ISBN_ADMIN_URL', 'http://127.0.0.1:8000/admin/dashboard'),
+    ],
 
 ];

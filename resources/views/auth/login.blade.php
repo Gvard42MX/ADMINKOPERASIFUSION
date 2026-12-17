@@ -238,6 +238,33 @@
           font-size: 12px;
       }
 
+      .ypk-password-wrap {
+          position: relative;
+      }
+
+      .ypk-password-wrap .form-control {
+          padding-right: 44px;
+      }
+
+      .ypk-password-toggle {
+          position: absolute;
+          top: 50%;
+          right: 12px;
+          transform: translateY(-50%);
+          border: none;
+          background: transparent;
+          color: var(--ypk-muted);
+          padding: 4px 6px;
+          cursor: pointer;
+          line-height: 1;
+      }
+
+      .ypk-password-toggle:hover,
+      .ypk-password-toggle:focus {
+          color: var(--ypk-blue);
+          outline: none;
+      }
+
       .ypk-login-footer {
           margin-top: 22px;
           font-size: 12px;
@@ -333,22 +360,32 @@
                         <i class="fas fa-key mr-1"></i>
                         {{ __('app.auth.password') }}
                     </label>
-                    <input
-                        type="password"
-                        class="form-control
-                            @error('password') is-invalid @enderror
-                            @if(session('auth_failed')) is-invalid @endif"
-                        id="password"
-                        name="password"
-                        placeholder="{{ __('app.auth.password_placeholder') }}"
-                        autocomplete="current-password">
+                    <div class="ypk-password-wrap">
+                        <input
+                            type="password"
+                            class="form-control
+                                @error('password') is-invalid @enderror
+                                @if(session('auth_failed')) is-invalid @endif"
+                            id="password"
+                            name="password"
+                            placeholder="{{ __('app.auth.password_placeholder') }}"
+                            autocomplete="current-password">
+                        <button
+                            type="button"
+                            id="toggle-password"
+                            class="ypk-password-toggle"
+                            aria-label="Tampilkan password"
+                            title="Tampilkan / sembunyikan password">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                    </div>
                     @error('password')
-                        <div class="invalid-feedback">
+                        <div class="invalid-feedback d-block">
                             {{ $message }}
                         </div>
                     @enderror
                     @if(session('auth_failed'))
-                        <div class="invalid-feedback">
+                        <div class="invalid-feedback d-block">
                             {{ session('auth_failed') }}
                         </div>
                     @endif
@@ -435,6 +472,21 @@
         if (img) {
             img.src = '{{ route('captcha') }}?' + Date.now();
         }
+    }
+
+    const passwordInput = document.getElementById('password');
+    const togglePasswordBtn = document.getElementById('toggle-password');
+    if (passwordInput && togglePasswordBtn) {
+        togglePasswordBtn.addEventListener('click', function () {
+            const isHidden = passwordInput.type === 'password';
+            passwordInput.type = isHidden ? 'text' : 'password';
+            const icon = this.querySelector('i');
+            if (icon) {
+                icon.classList.toggle('fa-eye', !isHidden);
+                icon.classList.toggle('fa-eye-slash', isHidden);
+            }
+            this.setAttribute('aria-label', isHidden ? 'Sembunyikan password' : 'Tampilkan password');
+        });
     }
 
     $('#login-form').on('submit', function() {

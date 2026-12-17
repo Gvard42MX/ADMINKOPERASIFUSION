@@ -188,6 +188,12 @@ class UserManagementController extends Controller
                 'message' => __('app.user_management.password_updated'),
             ]);
         }
+        catch(\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e)
+        {
+            return response()->json([
+                'message' => $e->getMessage() ?: 'Akses ditolak.',
+            ], $e->getStatusCode());
+        }
         catch(\Exception $e)
         {
             report($e);
@@ -223,10 +229,31 @@ class UserManagementController extends Controller
 
             $before = ['id' => $targetUser->id, 'email' => $targetUser->email, 'role' => $targetUser->role];
             $this->service->deleteUser($id);
-            AuditService::catat('hapus_user', null, $before, null, 'Menghapus user #' . $id . '.');
+
+            try {
+                AuditService::catat('hapus_user', null, $before, null, 'Menghapus user #' . $id . '.');
+            } catch (\Throwable $auditError) {
+                report($auditError);
+            }
 
             session()->flash('success', 'User berhasil dihapus');
             return response()->json(['success' => true]);
+        }
+        catch(\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e)
+        {
+            return response()->json([
+                'message' => $e->getMessage() ?: 'Akses ditolak.',
+            ], $e->getStatusCode());
+        }
+        catch(\Illuminate\Database\QueryException $e)
+        {
+            report($e);
+            $isForeignKey = (int) ($e->errorInfo[1] ?? 0) === 1451;
+            return response()->json([
+                'message' => $isForeignKey
+                    ? 'User tidak dapat dihapus karena masih terhubung dengan data lain.'
+                    : 'Gagal menghapus user.',
+            ], $isForeignKey ? 422 : 500);
         }
         catch(\Exception $e)
         {

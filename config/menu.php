@@ -616,6 +616,52 @@ return array_map($withFallbackLabel, [
     ],
 
     [
+        'label' => 'Tirta Jatik Pers',
+        'icon'  => 'fas fa-book-open',
+        'route' => 'tirta-jatik-pers.dashboard',
+        'active_routes' => ['tirta-jatik-pers.*'],
+        'roles' => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value],
+        'children' => [
+            [
+                'label' => 'Dashboard',
+                'icon'  => 'fas fa-th-large',
+                'route' => 'tirta-jatik-pers.dashboard',
+                'active_routes' => ['tirta-jatik-pers.index', 'tirta-jatik-pers.dashboard'],
+            ],
+            [
+                'label' => 'Review Naskah',
+                'icon'  => 'fas fa-file-signature',
+                'route' => 'tirta-jatik-pers.review-naskah',
+            ],
+            [
+                'label' => 'Buku Terbit',
+                'icon'  => 'fas fa-book',
+                'route' => 'tirta-jatik-pers.buku-terbit',
+            ],
+            [
+                'label' => 'Pengguna',
+                'icon'  => 'fas fa-users',
+                'route' => 'tirta-jatik-pers.pengguna',
+            ],
+            [
+                'label' => 'Kelola Banner',
+                'icon'  => 'fas fa-images',
+                'route' => 'tirta-jatik-pers.banner',
+            ],
+            [
+                'label' => 'Kelola Langganan',
+                'icon'  => 'fas fa-crown',
+                'route' => 'tirta-jatik-pers.langganan',
+            ],
+            [
+                'label' => 'Halaman Utama',
+                'icon'  => 'fas fa-home',
+                'route' => 'tirta-jatik-pers.katalog',
+            ],
+        ],
+    ],
+
+    [
         'label_key' => 'app.menu.logout',
         'icon'  => 'fas fa-sign-out-alt',
         'route' => 'logout',

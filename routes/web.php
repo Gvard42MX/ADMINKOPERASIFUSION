@@ -197,6 +197,48 @@ Route::prefix('dashboard')
         Route::get('/chart-data', [DashboardController::class, 'chartData'])->name('chart-data');
     });
 
+Route::prefix('tirta-jatik-pers')
+    ->name('tirta-jatik-pers.')
+    ->middleware(['auth', 'role:' . UserRole::IT_SUPPORT->value . ',' . UserRole::SYSTEM_MANAGEMENT->value])
+    ->group(function () {
+        Route::get('/', fn () => redirect()->route('tirta-jatik-pers.dashboard'))->name('index');
+
+        Route::controller(\App\Http\Controllers\TirtaJatikPers\AdminController::class)->group(function () {
+            Route::get('/dashboard', 'dashboard')->name('dashboard');
+            Route::get('/review-naskah', 'reviewNaskah')->name('review-naskah');
+            Route::get('/detail-review-naskah/{id}', 'detailReviewNaskah')->name('detail-review-naskah');
+            Route::post('/detail-review-naskah/{id}/update', 'updateStatus')->name('update-status');
+
+            Route::get('/buku-terbit', 'bukuTerbit')->name('buku-terbit');
+            Route::post('/buku-terbit', 'storeBukuTerbit')->name('buku-terbit.store');
+            Route::post('/buku-terbit/{id}/update', 'updateBukuTerbit')->name('buku-terbit.update');
+            Route::post('/buku-terbit/{id}/delete', 'deleteBukuTerbit')->name('buku-terbit.delete');
+
+            Route::get('/pengguna', 'pengguna')->name('pengguna');
+
+            Route::get('/banner', 'banner')->name('banner');
+            Route::post('/banner', 'storeBanner')->name('banner.store');
+            Route::post('/banner/{id}/update', 'updateBanner')->name('banner.update');
+            Route::post('/banner/{id}/delete', 'deleteBanner')->name('banner.delete');
+
+            Route::get('/langganan', 'langganan')->name('langganan');
+            Route::post('/langganan/toggle-visibility', 'toggleLanggananVisibility')->name('langganan.toggle-visibility');
+            Route::post('/langganan/paket', 'storePaket')->name('langganan.paket.store');
+            Route::post('/langganan/paket/{id}/update', 'updatePaket')->name('langganan.paket.update');
+            Route::post('/langganan/paket/{id}/toggle', 'togglePaket')->name('langganan.paket.toggle');
+            Route::post('/langganan/paket/{id}/delete', 'deletePaket')->name('langganan.paket.delete');
+            Route::post('/langganan/user', 'tambahLanggananUser')->name('langganan.user.store');
+            Route::post('/langganan/user/{id}/status', 'updateStatusLangganan')->name('langganan.user.update-status');
+        });
+
+        Route::controller(\App\Http\Controllers\TirtaJatikPers\KatalogController::class)->group(function () {
+            Route::get('/halaman-utama', 'index')->name('katalog');
+            Route::get('/katalog-live-search', 'liveSearch')->name('katalog.live-search');
+            Route::get('/katalog/{id}', 'show')->name('katalog.show');
+            Route::get('/katalog/{id}/unduh', 'unduhNaskah')->name('katalog.unduh-naskah');
+        });
+    });
+
 Route::prefix('dashboard/maintenance-notification-recipients')
     ->name('dashboard.maintenance-notification-recipients.')
     ->middleware(['auth', 'role:' . UserRole::IT_SUPPORT->value . ',' . UserRole::SYSTEM_MANAGEMENT->value])
