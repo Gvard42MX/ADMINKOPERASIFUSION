@@ -50,6 +50,11 @@ return [
     'force_https' => (bool) env('APP_FORCE_HTTPS', false),
 
     /*
+    | Subdomain khusus Portal Koperasi (opsional, misal: koperasi.ypikpamjaya.com).
+    */
+    'koperasi_subdomain' => env('KOPERASI_SUBDOMAIN'),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

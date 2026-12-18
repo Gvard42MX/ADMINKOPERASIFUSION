@@ -41,6 +41,25 @@ use App\Http\Controllers\Admin\ThemeController;
 | Root
 |--------------------------------------------------------------------------
 */
+if (filled(config('app.koperasi_subdomain'))) {
+    Route::domain((string) config('app.koperasi_subdomain'))->group(function () {
+        Route::get('/', function () {
+            if (!Auth::check()) {
+                return redirect()->route('login');
+            }
+
+            return match (Auth::user()->role) {
+                UserRole::ADMIN_KOPERASI->value => redirect()->route('koperasi.dashboard'),
+                UserRole::ADMIN_PELUNASAN->value => redirect()->route('koperasi.pelunasan.index'),
+                UserRole::PENGAWAS_KOPERASI->value => redirect()->route('koperasi.pengawas.dashboard'),
+                UserRole::ANGGOTA_KOPERASI->value => redirect()->route('koperasi.member.dashboard'),
+                UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value => redirect()->route('koperasi.dashboard'),
+                default => redirect()->route('dashboard.index'),
+            };
+        });
+    });
+}
+
 Route::get('/', function () {
     if (!Auth::check()) {
         return redirect()->route('login');
