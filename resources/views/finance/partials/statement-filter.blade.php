@@ -377,6 +377,59 @@
                 </div>
             </div>
         </form>
+
+        @php
+            $journalHint = null;
+            try {
+                $journalHint = app(\App\Services\Finance\FinancialStatementService::class)
+                    ->getJournalAvailabilityHint(\App\DTOs\Finance\StatementFilterDTO::fromArray($statementFilters));
+            } catch (\Throwable $hintException) {
+                report($hintException);
+            }
+            $latestHintDate = !empty($journalHint['latest_posted_date'])
+                ? \Carbon\Carbon::parse($journalHint['latest_posted_date'])
+                : null;
+            $hintBaseQuery = array_filter([
+                'category_id' => $categoryId,
+                'statement_data_source' => $statementDataSource,
+                'statement_batch_id' => $statementBatchId,
+                'ledger_source' => $ledgerSource,
+                'ledger_batch_id' => $ledgerBatchId,
+                'account_code' => $showAccountFilter ? null : $accountCode,
+                'per_page' => $showPerPage ? $perPage : null,
+            ], static fn ($value): bool => $value !== null && $value !== '');
+        @endphp
+
+        @if(!empty($journalHint) && $periodType !== 'ALL' && (int) $journalHint['posted_count'] === 0)
+            <div class="fs-mode-note mt-3" style="border-left: 4px solid #f59e0b;">
+                <i class="fas fa-info-circle"></i>
+                <div>
+                    Belum ada faktur/jurnal <strong>terposting</strong> pada periode ini{{ !empty($categoryId) ? ' untuk kategori terpilih' : '' }}.
+                    @if($latestHintDate !== null)
+                        Jurnal terakhir tercatat pada <strong>{{ $latestHintDate->translatedFormat('d F Y') }}</strong>.
+                        <a href="{{ $action }}?{{ http_build_query(array_merge($hintBaseQuery, ['period_type' => 'MONTHLY', 'start_month' => $latestHintDate->month, 'start_year' => $latestHintDate->year, 'end_month' => $latestHintDate->month, 'end_year' => $latestHintDate->year])) }}">
+                            Lihat periode {{ $latestHintDate->translatedFormat('F Y') }}
+                        </a>
+                        &middot;
+                    @endif
+                    <a href="{{ $action }}?{{ http_build_query(array_merge($hintBaseQuery, ['period_type' => 'ALL'])) }}">Tampilkan semua periode</a>
+                </div>
+            </div>
+        @endif
+
+        @if(!empty($journalHint) && (int) $journalHint['draft_count'] > 0)
+            <div class="fs-mode-note mt-3" style="border-left: 4px solid #ef4444;">
+                <i class="fas fa-exclamation-triangle"></i>
+                <div>
+                    Ada <strong>{{ $journalHint['draft_count'] }} faktur berstatus DRAFT</strong> pada periode/kategori ini yang
+                    <strong>belum masuk</strong> ke Lembar Saldo, Laba Rugi, dan Buku Besar.
+                    Posting faktur tersebut agar terbaca di laporan.
+                    @if(\Illuminate\Support\Facades\Route::has('finance.invoice.index'))
+                        <a href="{{ route('finance.invoice.index', array_filter(['status' => 'DRAFT', 'category_id' => $categoryId])) }}">Buka faktur DRAFT</a>
+                    @endif
+                </div>
+            </div>
+        @endif
     </div>
 </div>
 

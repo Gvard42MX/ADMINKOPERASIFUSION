@@ -26,7 +26,10 @@ class FinancialStatementService
      */
     public function getBalanceSheetReport(StatementFilterDTO $filter): array
     {
-        $rows = $this->makeFilteredItemQuery($filter)
+        // Lembar saldo = posisi saldo per AKHIR periode (kumulatif), bukan mutasi bulan itu saja.
+        // Dengan begitu jurnal sejak awal (mis. SMK mulai Juni 2026) tetap terbawa ke saldo
+        // bulan-bulan berikutnya.
+        $rows = $this->makeFilteredItemQuery($this->toCumulativeBalanceFilter($filter))
             ->selectRaw('fii.account_code as account_code')
             ->selectRaw("COALESCE(MAX(fa.name), MAX(fii.label), fii.account_code) as account_name")
             ->selectRaw("UPPER(COALESCE(MAX(fa.type), '')) as finance_type")
@@ -219,14 +222,46 @@ class FinancialStatementService
      */
     public function getGeneralLedgerReport(StatementFilterDTO $filter, bool $paginate = true): array
     {
-        $accountQuery = $this->makeFilteredItemQuery($filter)
-            ->selectRaw('fii.account_code as account_code')
-            ->selectRaw("COALESCE(MAX(fa.name), MAX(fii.label), fii.account_code) as account_name")
-            ->selectRaw("UPPER(COALESCE(MAX(fa.type), '')) as finance_type")
-            ->selectRaw('SUM(fii.debit) as total_debit')
-            ->selectRaw('SUM(fii.credit) as total_credit')
-            ->groupBy('fii.account_code')
-            ->orderBy('fii.account_code');
+        $periodStart = !empty($filter->startDate)
+            ? \Carbon\Carbon::parse((string) $filter->startDate)->toDateString()
+            : null;
+
+        if ($periodStart !== null) {
+            // Buku besar per periode: akun yang punya saldo dari periode sebelumnya tetap
+            // muncul dengan baris SALDO AWAL, sehingga jurnal faktur lama (mis. SMK sejak
+            // Juni 2026) tetap terdeteksi walaupun bulan terpilih belum ada transaksi.
+            $yearStart = \Carbon\Carbon::parse($periodStart)->startOfYear()->toDateString();
+            $nominalTypes = FinanceAccount::profitLossTypes();
+
+            $accountQuery = $this->makeFilteredItemQuery($this->toCumulativeBalanceFilter($filter))
+                ->selectRaw('fii.account_code as account_code')
+                ->selectRaw("COALESCE(MAX(fa.name), MAX(fii.label), fii.account_code) as account_name")
+                ->selectRaw("UPPER(COALESCE(MAX(fa.type), '')) as finance_type")
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date >= ? THEN fii.debit ELSE 0 END) as total_debit', [$periodStart])
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date >= ? THEN fii.credit ELSE 0 END) as total_credit', [$periodStart])
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date < ? THEN fii.debit ELSE 0 END) as opening_debit', [$periodStart])
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date < ? THEN fii.credit ELSE 0 END) as opening_credit', [$periodStart])
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date >= ? AND fi.accounting_date < ? THEN fii.debit ELSE 0 END) as ytd_opening_debit', [$yearStart, $periodStart])
+                ->selectRaw('SUM(CASE WHEN fi.accounting_date >= ? AND fi.accounting_date < ? THEN fii.credit ELSE 0 END) as ytd_opening_credit', [$yearStart, $periodStart])
+                ->groupBy('fii.account_code')
+                ->havingRaw(
+                    'SUM(CASE WHEN fi.accounting_date >= ? THEN 1 ELSE 0 END) > 0'
+                    . ' OR ABS(SUM(CASE WHEN fi.accounting_date >= ? AND fi.accounting_date < ? THEN fii.debit - fii.credit ELSE 0 END)) >= 0.005'
+                    . " OR (UPPER(COALESCE(MAX(fa.type), '')) NOT IN (" . implode(',', array_fill(0, count($nominalTypes), '?')) . ')'
+                    . ' AND ABS(SUM(CASE WHEN fi.accounting_date < ? THEN fii.debit - fii.credit ELSE 0 END)) >= 0.005)',
+                    array_merge([$periodStart, $yearStart, $periodStart], $nominalTypes, [$periodStart])
+                )
+                ->orderBy('fii.account_code');
+        } else {
+            $accountQuery = $this->makeFilteredItemQuery($filter)
+                ->selectRaw('fii.account_code as account_code')
+                ->selectRaw("COALESCE(MAX(fa.name), MAX(fii.label), fii.account_code) as account_name")
+                ->selectRaw("UPPER(COALESCE(MAX(fa.type), '')) as finance_type")
+                ->selectRaw('SUM(fii.debit) as total_debit')
+                ->selectRaw('SUM(fii.credit) as total_credit')
+                ->groupBy('fii.account_code')
+                ->orderBy('fii.account_code');
+        }
 
         $accounts = $paginate
             ? $accountQuery->paginate($filter->perPage, ['*'], 'page', $filter->page)
@@ -274,11 +309,42 @@ class FinancialStatementService
         }
 
         $groups = $accountRows
-            ->map(function ($accountRow) use ($entriesByAccount): array {
+            ->map(function ($accountRow) use ($entriesByAccount, $periodStart): array {
                 $financeType = strtoupper(trim((string) ($accountRow->finance_type ?? '')));
                 $normalSide = $this->resolveNormalSide($financeType);
                 $runningBalance = 0.0;
                 $entryRows = [];
+
+                if ($periodStart !== null) {
+                    // Akun nominal (pendapatan/beban) dimulai ulang tiap awal tahun buku.
+                    $isNominal = in_array($financeType, FinanceAccount::profitLossTypes(), true);
+                    $openingDebit = (float) ($isNominal ? ($accountRow->ytd_opening_debit ?? 0) : ($accountRow->opening_debit ?? 0));
+                    $openingCredit = (float) ($isNominal ? ($accountRow->ytd_opening_credit ?? 0) : ($accountRow->opening_credit ?? 0));
+                    $openingBalance = $normalSide === 'CREDIT'
+                        ? round($openingCredit - $openingDebit, 2)
+                        : round($openingDebit - $openingCredit, 2);
+
+                    if ($this->hasMeaningfulAmount($openingBalance)) {
+                        $runningBalance = $openingBalance;
+                        $entryRows[] = [
+                            'entry_id' => null,
+                            'accounting_date' => $periodStart,
+                            'invoice_id' => null,
+                            'invoice_no' => 'SALDO AWAL',
+                            'journal_name' => 'Saldo Awal',
+                            'reference' => null,
+                            'entry_type' => 'OPENING',
+                            'label' => 'Saldo jurnal sebelum periode terpilih',
+                            'partner_name' => null,
+                            'analytic_distribution' => null,
+                            'debit' => 0.0,
+                            'credit' => 0.0,
+                            'running_balance' => $openingBalance,
+                            'row_type' => 'OPENING',
+                            'is_system_opening' => true,
+                        ];
+                    }
+                }
 
                 foreach ($entriesByAccount->get((string) $accountRow->account_code, collect()) as $entry) {
                     $runningBalance = $normalSide === 'CREDIT'
@@ -352,7 +418,8 @@ class FinancialStatementService
      */
     public function getGeneralLedgerAccountOptions(StatementFilterDTO $filter): array
     {
-        $optionFilter = clone $filter;
+        // Ikut sertakan akun yang hanya punya saldo awal (jurnal sebelum periode).
+        $optionFilter = $this->toCumulativeBalanceFilter($filter);
         $optionFilter->accountCode = null;
 
         return $this->makeFilteredItemQuery($optionFilter)
@@ -539,6 +606,65 @@ class FinancialStatementService
                 'name' => $accountName !== null ? (string) $accountName : null,
             ],
         ];
+    }
+
+    /**
+     * Info bantu untuk halaman laporan: faktur DRAFT yang belum ikut laporan, dan
+     * periode jurnal terposting terakhir untuk kategori terpilih bila periode aktif kosong.
+     *
+     * @return array{draft_count:int,posted_count:int,latest_posted_date:?string}
+     */
+    public function getJournalAvailabilityHint(StatementFilterDTO $filter): array
+    {
+        $periodQuery = DB::table('finance_invoices as fi');
+        $this->applyInvoicePeriodFilter($periodQuery, $filter);
+
+        $draftCount = (int) (clone $periodQuery)->where('fi.status', 'DRAFT')->count();
+        $postedCount = (int) (clone $periodQuery)->where('fi.status', 'POSTED')->count();
+
+        $latestPostedDate = null;
+        if ($postedCount === 0) {
+            $categoryOnly = new StatementFilterDTO(categoryId: $filter->categoryId);
+            $latestQuery = DB::table('finance_invoices as fi')->where('fi.status', 'POSTED');
+            $this->applyInvoiceCategoryFilter($latestQuery, $categoryOnly);
+            $latest = $latestQuery->max('fi.accounting_date');
+            $latestPostedDate = $latest !== null ? (string) $latest : null;
+        }
+
+        return [
+            'draft_count' => $draftCount,
+            'posted_count' => $postedCount,
+            'latest_posted_date' => $latestPostedDate,
+        ];
+    }
+
+    /**
+     * Ubah filter periode menjadi "s.d. tanggal akhir periode" untuk perhitungan saldo.
+     */
+    public function toCumulativeBalanceFilter(StatementFilterDTO $filter): StatementFilterDTO
+    {
+        $cumulative = clone $filter;
+
+        $endDate = $filter->endDate;
+        if (empty($endDate) && !empty($filter->reportDate)) {
+            $endDate = $filter->reportDate;
+        }
+        if (empty($endDate) && $filter->year !== null) {
+            $endDate = $filter->month !== null
+                ? \Carbon\Carbon::create($filter->year, $filter->month, 1)->endOfMonth()->toDateString()
+                : \Carbon\Carbon::create($filter->year, 12, 31)->toDateString();
+        }
+
+        if (empty($endDate)) {
+            // Periode "Semua": seluruh jurnal sudah ikut terhitung.
+            return $cumulative;
+        }
+
+        $cumulative->startDate = null;
+        $cumulative->endDate = $endDate;
+        $cumulative->reportDate = null;
+
+        return $cumulative;
     }
 
     private function makeFilteredItemQuery(StatementFilterDTO $filter): Builder

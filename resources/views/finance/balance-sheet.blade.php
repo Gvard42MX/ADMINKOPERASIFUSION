@@ -64,6 +64,12 @@
             : ($isImportedSource
             ? __('app.finance.statement_imported_subtitle', ['statement' => $statementLabel])
             : __('app.finance.statement_system_subtitle', ['items' => __('app.finance.balance_sheet_items'), 'period' => $periodLabel])));
+    $balanceAsOfDate = data_get($filters, 'end_date');
+    if (!$isManageMode && !$isImportedSource && !empty($balanceAsOfDate)) {
+        // Saldo jurnal sistem dihitung kumulatif s.d. akhir periode.
+        $pageSubtitle .= ' Saldo jurnal dihitung kumulatif s.d. '
+            . \Carbon\Carbon::parse((string) $balanceAsOfDate)->translatedFormat('d F Y') . '.';
+    }
     $sectionMeta = [
         'liabilitas' => ['icon' => 'fa-landmark', 'badge' => 'fs-danger'],
         'piutang' => ['icon' => 'fa-file-invoice-dollar', 'badge' => 'fs-blue'],

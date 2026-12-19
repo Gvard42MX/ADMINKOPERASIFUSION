@@ -55,11 +55,13 @@ class FinanceStatementController extends Controller
         $dto = StatementFilterDTO::fromArray($request->validated());
         $categoryId = $dto->categoryId;
         
-        $batches = FinanceStatementBatch::query()
-            ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
-            ->whereIn('audit_status', ['PRE_AUDIT', 'AUDITED'])
-            ->orderByDesc('imported_at')
-            ->get();
+        $batches = $this->financeImportedStatementService->hasAuditStatusColumn()
+            ? FinanceStatementBatch::query()
+                ->when($categoryId, fn ($q) => $q->where('category_id', $categoryId))
+                ->whereIn('audit_status', ['PRE_AUDIT', 'AUDITED'])
+                ->orderByDesc('imported_at')
+                ->get()
+            : FinanceStatementBatch::query()->whereRaw('1 = 0')->get();
             
         $preAuditFirst = $batches->where('audit_status', 'PRE_AUDIT')->first();
         $auditedFirst = $batches->where('audit_status', 'AUDITED')->first();
@@ -1684,10 +1686,20 @@ class FinanceStatementController extends Controller
 
         $runningBalance = 0.0;
         $resolvedNormalSide = strtoupper(trim($normalSide)) === 'CREDIT' ? 'CREDIT' : 'DEBIT';
+        // Saldo awal jurnal sistem dijumlahkan dengan saldo awal hasil impor
+        // (bukan saling menimpa) saat sumber data digabungkan.
+        $systemOpening = 0.0;
+        $importedOpening = 0.0;
 
         foreach ($entries as $index => $entry) {
             if (strtoupper((string) ($entry['row_type'] ?? 'ENTRY')) === 'OPENING') {
-                $runningBalance = round((float) ($entry['running_balance'] ?? 0), 2);
+                $openingAmount = round((float) ($entry['running_balance'] ?? 0), 2);
+                if (!empty($entry['is_system_opening'])) {
+                    $systemOpening = round($systemOpening + $openingAmount, 2);
+                } else {
+                    $importedOpening = $openingAmount;
+                }
+                $runningBalance = round($systemOpening + $importedOpening, 2);
                 $entry['debit'] = 0.0;
                 $entry['credit'] = 0.0;
                 $entry['running_balance'] = $runningBalance;

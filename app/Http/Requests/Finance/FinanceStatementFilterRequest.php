@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Finance;
 
+use App\Services\Finance\FinanceCategoryScopeService;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\DB;
@@ -203,9 +204,19 @@ class FinanceStatementFilterRequest extends FormRequest
 
     private function resolveDefaultStatementDate(): Carbon
     {
-        $latestPostedAccountingDate = DB::table('finance_invoices')
-            ->where('status', 'POSTED')
-            ->max('accounting_date');
+        // Periode default mengikuti faktur terposting terakhir DARI KATEGORI YANG DIPILIH.
+        // Sebelumnya selalu memakai faktur terakhir semua kategori (mis. SD & TK Desember),
+        // sehingga kategori lain (mis. SMK yang faktur terakhirnya November) tampil kosong
+        // di Lembar Saldo / Laba Rugi / Buku Besar seolah datanya hilang.
+        $query = DB::table('finance_invoices')->where('status', 'POSTED');
+
+        $categoryId = trim((string) $this->input('category_id', ''));
+        if ($categoryId !== '' && Schema::hasColumn('finance_invoices', 'category_id')) {
+            $scopeIds = app(FinanceCategoryScopeService::class)->idsFor($categoryId);
+            $query->whereIn('category_id', $scopeIds !== [] ? $scopeIds : [$categoryId]);
+        }
+
+        $latestPostedAccountingDate = $query->max('accounting_date');
 
         if (!empty($latestPostedAccountingDate)) {
             return Carbon::parse((string) $latestPostedAccountingDate)->startOfDay();

@@ -7,6 +7,7 @@ use App\Models\FinanceStatementBatch;
 use App\Models\FinanceStatementRow;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -19,29 +20,26 @@ class FinanceImportedStatementService
      */
     public function getBatchOptions(string $statementType): Collection
     {
+        // Hitung jumlah baris lewat subquery, bukan GROUP BY + SELECT batches.*.
+        // MariaDB (hosting) dengan ONLY_FULL_GROUP_BY menolak kolom yang tidak ada di
+        // GROUP BY (mis. kolom audit_status yang ditambahkan belakangan), sehingga
+        // halaman Lembar Saldo & Laba Rugi gagal dimuat di hosting.
         return FinanceStatementBatch::query()
             ->where('statement_type', strtoupper($statementType))
-            ->leftJoin('finance_statement_rows as r', 'r.batch_id', '=', 'finance_statement_batches.id')
             ->select('finance_statement_batches.*')
-            ->selectRaw('COUNT(r.id) as row_count')
-            ->selectRaw('SUM(CASE WHEN r.is_manual = 1 THEN 1 ELSE 0 END) as manual_count')
-            ->groupBy([
-                'finance_statement_batches.id',
-                'finance_statement_batches.category_id',
-                'finance_statement_batches.statement_type',
-                'finance_statement_batches.source_type',
-                'finance_statement_batches.batch_name',
-                'finance_statement_batches.source_filename',
-                'finance_statement_batches.sheet_name',
-                'finance_statement_batches.imported_year',
-                'finance_statement_batches.notes',
-                'finance_statement_batches.meta',
-                'finance_statement_batches.imported_at',
-                'finance_statement_batches.created_by',
-                'finance_statement_batches.updated_by',
-                'finance_statement_batches.created_at',
-                'finance_statement_batches.updated_at',
-            ])
+            ->selectSub(
+                DB::table('finance_statement_rows as r')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('r.batch_id', 'finance_statement_batches.id'),
+                'row_count'
+            )
+            ->selectSub(
+                DB::table('finance_statement_rows as r')
+                    ->selectRaw('COUNT(*)')
+                    ->whereColumn('r.batch_id', 'finance_statement_batches.id')
+                    ->where('r.is_manual', true),
+                'manual_count'
+            )
             ->orderByDesc('finance_statement_batches.imported_at')
             ->orderByDesc('finance_statement_batches.created_at')
             ->get()
@@ -296,9 +294,8 @@ class FinanceImportedStatementService
             $sheet,
             $now
         ) {
-            $batch = FinanceStatementBatch::query()->create([
+            $batch = FinanceStatementBatch::query()->create(array_merge([
                 'statement_type' => $statementType,
-                'audit_status' => $auditStatus ?? 'UNAUDITED',
                 'category_id' => $categoryId,
                 'source_type' => FinanceStatementBatch::SOURCE_IMPORT,
                 'batch_name' => $resolvedBatchName,
@@ -313,7 +310,9 @@ class FinanceImportedStatementService
                 'imported_at' => $now,
                 'created_by' => $actorId,
                 'updated_by' => $actorId,
-            ]);
+            ], $this->hasAuditStatusColumn()
+                ? ['audit_status' => $auditStatus ?? 'UNAUDITED']
+                : []));
 
             $chunks = array_chunk($parsed['rows'], 300);
             foreach ($chunks as $chunk) {
@@ -1076,5 +1075,16 @@ class FinanceImportedStatementService
             'sheet_row_number' => $row->sheet_row_number !== null ? (int) $row->sheet_row_number : null,
             'is_manual' => (bool) $row->is_manual,
         ];
+    }
+
+    /**
+     * Kolom audit_status ditambahkan lewat migrasi 2026_08_27. Database hosting yang
+     * belum menjalankan migrasi tersebut tidak boleh membuat impor ikut gagal.
+     */
+    public function hasAuditStatusColumn(): bool
+    {
+        static $hasColumn = null;
+
+        return $hasColumn ??= Schema::hasColumn('finance_statement_batches', 'audit_status');
     }
 }

@@ -194,28 +194,16 @@ class FinanceGeneralLedgerService
      */
     public function getBatchOptions(): Collection
     {
+        // Subquery per batch (tanpa GROUP BY batches.*) supaya aman di MariaDB
+        // ONLY_FULL_GROUP_BY walaupun kolom batch bertambah di kemudian hari.
+        $entryCountQuery = static fn () => DB::table('finance_general_ledger_entries as e')
+            ->whereColumn('e.batch_id', 'finance_general_ledger_batches.id');
+
         return FinanceGeneralLedgerBatch::query()
-            ->leftJoin('finance_general_ledger_entries as e', 'e.batch_id', '=', 'finance_general_ledger_batches.id')
             ->select('finance_general_ledger_batches.*')
-            ->selectRaw('COUNT(e.id) as entry_count')
-            ->selectRaw('COUNT(DISTINCT e.account_code) as account_count')
-            ->selectRaw('SUM(CASE WHEN e.is_manual = 1 THEN 1 ELSE 0 END) as manual_count')
-            ->groupBy([
-                'finance_general_ledger_batches.id',
-                'finance_general_ledger_batches.category_id',
-                'finance_general_ledger_batches.source_type',
-                'finance_general_ledger_batches.batch_name',
-                'finance_general_ledger_batches.source_filename',
-                'finance_general_ledger_batches.sheet_name',
-                'finance_general_ledger_batches.imported_year',
-                'finance_general_ledger_batches.notes',
-                'finance_general_ledger_batches.meta',
-                'finance_general_ledger_batches.imported_at',
-                'finance_general_ledger_batches.created_by',
-                'finance_general_ledger_batches.updated_by',
-                'finance_general_ledger_batches.created_at',
-                'finance_general_ledger_batches.updated_at',
-            ])
+            ->selectSub($entryCountQuery()->selectRaw('COUNT(*)'), 'entry_count')
+            ->selectSub($entryCountQuery()->selectRaw('COUNT(DISTINCT e.account_code)'), 'account_count')
+            ->selectSub($entryCountQuery()->selectRaw('COUNT(*)')->where('e.is_manual', true), 'manual_count')
             ->orderByDesc('finance_general_ledger_batches.imported_at')
             ->orderByDesc('finance_general_ledger_batches.created_at')
             ->get()
