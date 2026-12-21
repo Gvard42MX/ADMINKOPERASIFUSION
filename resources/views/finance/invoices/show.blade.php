@@ -415,7 +415,8 @@
             class="btn-ivd btn-ivd-excel">
             <i class="fas fa-file-excel"></i> Excel
         </a>
-        <a href="{{ route('finance.invoice.edit', $invoice->id) }}" class="btn-ivd btn-ivd-edit">
+        @permission('finance_invoice.update')
+<a href="{{ route('finance.invoice.edit', $invoice->id) }}" class="btn-ivd btn-ivd-edit">
             <i class="fas fa-pen"></i> {{ __('app.finance.edit') }}
         </a>
         @if($invoice->status === 'DRAFT')
@@ -440,6 +441,7 @@
                 </button>
             </form>
         @endif
+@endpermission
     </div>
 </div>
 

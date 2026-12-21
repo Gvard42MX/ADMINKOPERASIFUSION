@@ -425,7 +425,8 @@
                     </div>
                 </div>
 
-                <form id="depreciation-form" action="{{ route('finance.depreciation.calc') }}" method="POST">
+                @permission('finance_depreciation.calculate')
+<form id="depreciation-form" action="{{ route('finance.depreciation.calc') }}" method="POST">
                     @csrf
                     <div class="ad-card-body">
 
@@ -557,6 +558,7 @@
                         </button>
                     </div>
                 </form>
+@endpermission
             </div>
         </div>
 

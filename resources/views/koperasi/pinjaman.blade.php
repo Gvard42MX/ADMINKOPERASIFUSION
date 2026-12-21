@@ -3,6 +3,7 @@
 @section('title', 'SOY YPIK PAM JAYA - Pinjaman Koperasi')
 
 @section('koperasi_content')
+<script>window.KOP_CAN_WRITE = @permission('koperasi_pinjaman.write') true @else false @endpermission;</script>
 
 <!-- PAGE HEADER CARD (Matching Customer Design) -->
 <div class="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
@@ -24,7 +25,8 @@
             <span>Export Excel</span>
         </a>
 
-        <!-- IMPORT -->
+        @permission('koperasi_pinjaman.write')
+<!-- IMPORT -->
         <button type="button" onclick="openImportModal()"
                 class="inline-flex items-center gap-2 px-3.5 py-2 border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC] rounded-xl transition duration-150 text-xs font-bold shadow-sm">
             <i data-lucide="file-up" class="w-4 h-4 text-[#64748B]"></i>
@@ -37,6 +39,7 @@
             <i data-lucide="plus" class="w-4 h-4"></i>
             <span>Tambah Pengajuan</span>
         </button>
+@endpermission
     </div>
 </div>
 
@@ -514,11 +517,13 @@
         </div>
 
         <div class="flex justify-between items-center pt-3 border-t border-[#E2E8F0]">
-            <button type="button" id="detailSendReminderBtn" onclick="sendReminderFromDetail()"
+            @permission('koperasi_pinjaman.write')
+<button type="button" id="detailSendReminderBtn" onclick="sendReminderFromDetail()"
                 class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200/80 rounded-xl transition duration-150 shadow-sm">
                 <i data-lucide="mail" class="w-4 h-4 text-amber-600"></i>
                 <span>Kirim Pengingat Email</span>
             </button>
+@endpermission
             <button type="button" onclick="closeDetailLoanModal()"
                 class="px-4 py-2 text-xs font-semibold text-[#64748B] hover:text-[#0F172A] bg-white border border-[#E2E8F0] hover:bg-[#F8FAFC] rounded-xl transition duration-150">
                 Tutup
@@ -1049,8 +1054,8 @@ function renderTable() {
                     <button type="button" onclick="showDetail(${loan.id})" class="w-8 h-8 rounded-lg bg-blue-50 text-[#2563EB] border border-blue-200/80 flex items-center justify-center hover:bg-[#2563EB] hover:text-white transition-all duration-150 cursor-pointer shadow-sm group" title="Lihat Detail">
                         <i data-lucide="eye" class="w-4 h-4 text-[#2563EB] group-hover:text-white"></i>
                     </button>
-                    ${paymentButton}
-                    ${reminderButton}
+                    ${window.KOP_CAN_WRITE ? paymentButton : ''}
+                    ${window.KOP_CAN_WRITE ? reminderButton : ''}
                 </div>
             </td>
         `;

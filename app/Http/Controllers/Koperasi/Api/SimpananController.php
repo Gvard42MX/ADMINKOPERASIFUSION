@@ -118,6 +118,10 @@ class SimpananController extends Controller
     public function customerStore(Request $request)
     {
         $anggota = auth()->user()->anggota;
+        // Akun internal (Pembina) tidak perlu akun anggota terpisah: profilnya dibuat otomatis.
+        if (!$anggota && auth()->user()->role === UserRole::PEMBINA->value) {
+            $anggota = \App\Http\Controllers\Koperasi\PembinaSimpananController::pastikanAnggota(auth()->user());
+        }
         if (!$anggota) {
             return redirect()->back()->with('error', 'Data anggota belum terhubung dengan akun Anda.');
         }
@@ -181,7 +185,7 @@ class SimpananController extends Controller
 
         AuditService::catat('ajukan_setoran_simpanan', $tx, null, $tx->toArray(), 'Anggota mengajukan setoran simpanan #' . $tx->id . ' (menunggu verifikasi).');
 
-        return redirect()->route('koperasi.member.simpanan')
+        return redirect()->route($request->routeIs('koperasi.simpanan-saya.*') ? 'koperasi.simpanan-saya.index' : 'koperasi.member.simpanan')
             ->with('success', 'Setoran berhasil dikirim dan menunggu verifikasi admin. Saldo akan bertambah setelah disetujui.');
     }
 

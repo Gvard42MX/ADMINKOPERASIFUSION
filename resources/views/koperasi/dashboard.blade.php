@@ -17,16 +17,20 @@
         
         <!-- Action Buttons Group -->
         <div class="flex items-center gap-3">
-            <a href="{{ route('koperasi.simpanan.print') }}" target="_blank" 
+            @permission('koperasi_laporan.read')
+<a href="{{ route('koperasi.simpanan.print') }}" target="_blank" 
                class="inline-flex items-center gap-2 px-4 py-2 border border-[#E2E8F0] rounded-xl bg-white text-[#0F172A] hover:bg-[#F8FAFC] hover:border-[#CBD5E1] transition duration-150 text-xs font-bold shadow-sm">
                 <i data-lucide="download" class="w-3.5 h-3.5 text-[#64748B]"></i>
                 <span>Unduh Laporan</span>
             </a>
-            <a href="{{ route('koperasi.simpanan.index') }}?action=new" 
+@endpermission
+            @permission('koperasi_simpanan.write')
+<a href="{{ route('koperasi.simpanan.index') }}?action=new" 
                class="inline-flex items-center gap-2 px-4 py-2 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl transition duration-150 text-xs font-bold shadow-md shadow-blue-600/25">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span>Transaksi Baru</span>
             </a>
+@endpermission
         </div>
     </div>
 

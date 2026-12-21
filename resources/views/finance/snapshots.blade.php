@@ -604,9 +604,11 @@
         </div>
     </div>
     <div style="display:flex; gap:.55rem; flex-wrap:wrap;">
-        <a href="{{ route('finance.report.index') }}" class="btn-sfr-action">
+        @permission('finance_report.generate')
+<a href="{{ route('finance.report.index') }}" class="btn-sfr-action">
             <i class="fas fa-plus"></i> {{ __('app.finance.input_report') }}
         </a>
+@endpermission
         @permission('finance_balance_sheet.read')
             <a href="{{ route('finance.report.balance-sheet', $statementRouteParams) }}" class="btn-reset">
                 <i class="fas fa-balance-scale"></i> {{ __('app.finance.balance_sheet') }}

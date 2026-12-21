@@ -463,6 +463,7 @@ Route::prefix('finance')
             ->name('depreciation.logs.download');
 
         Route::get('/report', [FinanceReportController::class, 'index'])
+            ->middleware('role:Finance,IT Support,Sistem Management')
             ->middleware('check_access:finance_report.read')
             ->name('report.index');
 
@@ -499,6 +500,7 @@ Route::prefix('finance')
             ->name('report.audit-comparison');
 
         Route::get('/report/balance-sheet/manage', [FinanceStatementController::class, 'manageBalanceSheet'])
+            ->middleware('role:Finance,IT Support,Sistem Management')
             ->middleware('check_access:finance_balance_sheet.read')
             ->name('report.balance-sheet.manage');
 
@@ -539,6 +541,7 @@ Route::prefix('finance')
             ->name('report.profit-loss');
 
         Route::get('/report/profit-loss/manage', [FinanceStatementController::class, 'manageProfitLoss'])
+            ->middleware('role:Finance,IT Support,Sistem Management')
             ->middleware('check_access:finance_profit_loss.read')
             ->name('report.profit-loss.manage');
 
@@ -579,6 +582,7 @@ Route::prefix('finance')
             ->name('report.general-ledger');
 
         Route::get('/report/general-ledger/manage', [FinanceStatementController::class, 'manageGeneralLedger'])
+            ->middleware('role:Finance,IT Support,Sistem Management')
             ->middleware('check_access:finance_general_ledger.read')
             ->name('report.general-ledger.manage');
 
@@ -642,6 +646,7 @@ Route::prefix('finance')
             ->name('accounts.')
             ->group(function () {
                 Route::get('/', [FinanceAccountController::class, 'index'])
+                    ->middleware('role:Finance,IT Support,Sistem Management')
                     ->middleware('check_access:finance_report.read')
                     ->name('index');
 

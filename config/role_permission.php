@@ -109,26 +109,22 @@ return [
     UserRole::PEMBINA->value => [
         PortalPermission::ASSET_MANAGEMENT_READ,
         PortalPermission::MAINTENANCE_REPORT_READ,
-        PortalPermission::USER_MANAGEMENT_READ,
         PortalPermission::FINANCE_DEPRECIATION_READ,
         PortalPermission::FINANCE_REPORT_READ,
         PortalPermission::FINANCE_BALANCE_SHEET_READ,
         PortalPermission::FINANCE_PROFIT_LOSS_READ,
         PortalPermission::FINANCE_GENERAL_LEDGER_READ,
         PortalPermission::FINANCE_INVOICE_READ,
-        PortalPermission::ADMIN_ANNOUNCEMENT_READ,
-        PortalPermission::ADMIN_REMINDER_READ,
-        PortalPermission::ADMIN_BLAST_READ,
-        PortalPermission::BLAST_RECIPIENT_READ,
-        PortalPermission::BLAST_TEMPLATE_READ,
         PortalPermission::KOPERASI_DASHBOARD_READ,
         PortalPermission::KOPERASI_ANGGOTA_READ,
         PortalPermission::KOPERASI_SIMPANAN_READ,
         PortalPermission::KOPERASI_PINJAMAN_READ,
         PortalPermission::KOPERASI_KAS_USAHA_READ,
-        PortalPermission::KOPERASI_LAPORAN_READ,
-        PortalPermission::KOPERASI_PENGAWAS_READ,
         PortalPermission::KOPERASI_ACTIVITY_LOG_READ,
+        // Koperasi: Pembina hanya melihat data. Laporan koperasi dan menu Pengawas tidak diberikan.
+        // Satu-satunya aksi tulis: mengajukan setoran simpanan dengan akunnya sendiri.
+        PortalPermission::KOPERASI_SIMPANAN_SAYA_READ,
+        PortalPermission::KOPERASI_SIMPANAN_SAYA_WRITE,
     ],
 
     /* ===============================

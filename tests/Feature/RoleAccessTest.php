@@ -43,8 +43,8 @@ class RoleAccessTest extends TestCase
             'Finance' => [UserRole::FINANCE, ['dashboard.index', 'asset-management.ac.index', 'finance.report.index']],
             'Asset Manager' => [UserRole::ASSET_MANAGER, ['dashboard.index', 'asset-management.ac.index']],
             'Pembina' => [UserRole::PEMBINA, [
-                'dashboard.index', 'asset-management.ac.index', 'finance.report.index', 'admin.blast.index',
-                'koperasi.dashboard', 'koperasi.anggota.index', 'koperasi.pengawas.dashboard',
+                'dashboard.index', 'asset-management.ac.index',
+                'koperasi.dashboard', 'koperasi.anggota.index',
             ]],
             'Admin Koperasi' => [UserRole::ADMIN_KOPERASI, ['koperasi.dashboard', 'koperasi.anggota.index', 'koperasi.pelunasan.index']],
             'Admin Pelunasan' => [UserRole::ADMIN_PELUNASAN, ['koperasi.pelunasan.index']],

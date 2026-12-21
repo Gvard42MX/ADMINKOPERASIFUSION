@@ -608,9 +608,11 @@
                 </button>
             </form>
         @endpermission
-        <a href="{{ route('finance.invoice.create') }}" class="btn-inv-new">
+        @permission('finance_invoice.create')
+<a href="{{ route('finance.invoice.create') }}" class="btn-inv-new">
             <i class="fas fa-plus"></i> {{ __('app.finance.create_new_invoice') }}
         </a>
+@endpermission
     </div>
 </div>
 
@@ -809,10 +811,13 @@
                                 <a class="dropdown-item" href="{{ route('finance.invoice.download', ['invoice' => $invoice->id, 'format' => 'excel']) }}">
                                     <i class="fas fa-file-excel mr-2"></i>{{ __('app.finance.download_excel') }}
                                 </a>
-                                <a class="dropdown-item" href="{{ route('finance.invoice.edit', $invoice->id) }}">
+                                @permission('finance_invoice.update')
+<a class="dropdown-item" href="{{ route('finance.invoice.edit', $invoice->id) }}">
                                     <i class="fas fa-pen mr-2"></i>{{ __('app.finance.edit') }}
                                 </a>
-                                @if($invoice->status !== 'POSTED')
+@endpermission
+                                @permission('finance_invoice.delete')
+@if($invoice->status !== 'POSTED')
                                     <div class="dropdown-divider"></div>
                                     <form action="{{ route('finance.invoice.destroy', $invoice->id) }}" method="POST" onsubmit="return confirm(@json(__('app.finance.delete_invoice_confirm')));">
                                         @csrf
@@ -822,6 +827,7 @@
                                         </button>
                                     </form>
                                 @endif
+@endpermission
                             </div>
                         </div>
                     </div>

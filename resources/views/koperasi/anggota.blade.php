@@ -28,7 +28,8 @@
                 <span>Export Excel</span>
             </a>
 
-            <button type="button" onclick="openImportAnggotaModal()"
+            @permission('koperasi_anggota.write')
+<button type="button" onclick="openImportAnggotaModal()"
                 class="inline-flex items-center gap-2 px-3.5 py-2 border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC] rounded-xl transition duration-150 text-xs font-bold shadow-sm cursor-pointer">
                 <i data-lucide="upload" class="w-4 h-4 text-[#64748B]"></i>
                 <span>Import Excel</span>
@@ -39,6 +40,7 @@
                 <i data-lucide="user-plus" class="w-4 h-4"></i>
                 <span>+ Tambah Anggota</span>
             </button>
+@endpermission
         </div>
     </div>
 
@@ -104,17 +106,21 @@
                 @if($item->isAnggota())
                     <div class="font-bold text-emerald-700">Anggota</div>
                     <div class="text-[11px] text-[#64748B]">{{ $item->kode_anggota }}</div>
-                    <form method="POST" action="{{ route('koperasi.anggota.batalkan-verifikasi', $item) }}" onsubmit="return confirm('Ubah status menjadi Umum?')">
+                    @permission('koperasi_anggota.write')
+<form method="POST" action="{{ route('koperasi.anggota.batalkan-verifikasi', $item) }}" onsubmit="return confirm('Ubah status menjadi Umum?')">
                         @csrf
                         @method('DELETE')
                         <button type="submit" class="text-[11px] text-rose-600 underline">Jadikan Umum</button>
                     </form>
+@endpermission
                 @else
                     <div class="font-bold text-amber-700">Umum</div>
-                    <form method="POST" action="{{ route('koperasi.anggota.verifikasi', $item) }}" onsubmit="return confirm('Verifikasi sebagai anggota koperasi?')">
+                    @permission('koperasi_anggota.write')
+<form method="POST" action="{{ route('koperasi.anggota.verifikasi', $item) }}" onsubmit="return confirm('Verifikasi sebagai anggota koperasi?')">
                         @csrf
                         <button type="submit" class="mt-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold">Verifikasi anggota</button>
                     </form>
+@endpermission
                 @endif
             </td>
 
@@ -127,7 +133,8 @@
                         <i data-lucide="eye" class="w-4 h-4 text-[#2563EB] group-hover:text-white"></i>
                     </a>
 
-                    <button type="button"
+                    @permission('koperasi_anggota.write')
+<button type="button"
                         onclick='openEditMemberModal(@json($item))'
                         class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center hover:bg-amber-500 hover:text-white transition-all duration-150 cursor-pointer shadow-sm group"
                         title="Ubah Anggota">
@@ -140,6 +147,7 @@
                         title="Hapus Anggota">
                         <i data-lucide="trash-2" class="w-4 h-4 text-rose-600 group-hover:text-white"></i>
                     </button>
+@endpermission
                 </div>
             </td>
         </tr>
@@ -322,6 +330,7 @@
         </div>
     </div>
 
+@permission('koperasi_anggota.write')
     <!-- MODAL 4: DELETE CONFIRMATION MODAL -->
     <div id="deleteConfirmModal" class="fixed inset-0 z-[99] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm hidden transition-opacity">
         <div class="bg-white border border-[#E2E8F0] rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
@@ -354,6 +363,7 @@
             </form>
         </div>
     </div>
+@endpermission
 @endsection
 
 @section('scripts')

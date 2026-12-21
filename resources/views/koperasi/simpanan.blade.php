@@ -3,6 +3,7 @@
 @section('title', 'SOY YPIK PAM JAYA - Transaksi Simpanan')
 
 @section('koperasi_content')
+<script>window.KOP_CAN_WRITE = @permission('koperasi_simpanan.write') true @else false @endpermission;</script>
     <!-- PAGE HEADER CARD (Matching Customer Design) -->
     <div class="bg-white border border-[#E2E8F0] rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div class="flex items-center gap-4">
@@ -23,7 +24,8 @@
                 <span>Export Excel</span>
             </a>
             
-            <button type="button" onclick="openImportSimpananModal()"
+            @permission('koperasi_simpanan.write')
+<button type="button" onclick="openImportSimpananModal()"
                 class="inline-flex items-center gap-2 px-3.5 py-2 border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F8FAFC] rounded-xl transition duration-150 text-xs font-bold shadow-sm cursor-pointer">
                 <i data-lucide="file-up" class="w-4 h-4 text-[#64748B]"></i>
                 <span>Import Excel</span>
@@ -34,6 +36,7 @@
                 <i data-lucide="plus" class="w-4 h-4"></i>
                 <span>Tambah Simpanan</span>
             </button>
+@endpermission
         </div>
     </div>
 
@@ -673,9 +676,9 @@
                             <button onclick="showTransactionDetail(${tx.id})" class="w-8 h-8 rounded-xl bg-blue-50 text-[#2563EB] border border-blue-200/80 flex items-center justify-center hover:bg-[#2563EB] hover:text-white transition-all duration-150 cursor-pointer shadow-sm group" title="Lihat Detail">
                                 <i data-lucide="eye" class="w-4 h-4 text-[#2563EB] group-hover:text-white"></i>
                             </button>
-                            <button onclick="showTransactionEdit(${tx.id})" class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center hover:bg-amber-500 hover:text-white transition-all duration-150 cursor-pointer shadow-sm group" title="Ubah Data">
+                            ${window.KOP_CAN_WRITE ? `<button onclick="showTransactionEdit(${tx.id})" class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 border border-amber-200/80 flex items-center justify-center hover:bg-amber-500 hover:text-white transition-all duration-150 cursor-pointer shadow-sm group" title="Ubah Data">
                                 <i data-lucide="edit-3" class="w-4 h-4 text-amber-600 group-hover:text-white"></i>
-                            </button>
+                            </button>` : ''}
                         </div>
                     </td>
                 `;

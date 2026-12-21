@@ -200,7 +200,9 @@
             </div>
         </div>
         <div class="fd-actions-top">
-            <a href="{{ route('finance.report.index') }}" class="fd-btn fd-btn-primary"><i class="fas fa-plus"></i> {{ __('app.finance.input_report') }}</a>
+            @permission('finance_report.generate')
+<a href="{{ route('finance.report.index') }}" class="fd-btn fd-btn-primary"><i class="fas fa-plus"></i> {{ __('app.finance.input_report') }}</a>
+@endpermission
             <a href="{{ route('finance.invoice.index') }}" class="fd-btn fd-btn-muted"><i class="fas fa-file-invoice-dollar"></i> {{ __('app.finance.invoices_journals') }}</a>
         </div>
     </div>

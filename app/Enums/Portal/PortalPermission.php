@@ -115,4 +115,7 @@ enum PortalPermission: string
     case KOPERASI_PENGAWAS_READ        = 'koperasi_pengawas.read';
     case KOPERASI_MEMBER_READ          = 'koperasi_member.read';
     case KOPERASI_MEMBER_WRITE         = 'koperasi_member.write';
+    // Pengajuan setoran simpanan oleh akun internal (mis. Pembina) tanpa akun anggota terpisah.
+    case KOPERASI_SIMPANAN_SAYA_READ   = 'koperasi_simpanan_saya.read';
+    case KOPERASI_SIMPANAN_SAYA_WRITE  = 'koperasi_simpanan_saya.write';
 }

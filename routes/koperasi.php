@@ -10,6 +10,7 @@ use App\Http\Controllers\Koperasi\LaporanController;
 use App\Http\Controllers\Koperasi\MemberPortalController;
 use App\Http\Controllers\Koperasi\PelunasanController;
 use App\Http\Controllers\Koperasi\PengaturanBungaController;
+use App\Http\Controllers\Koperasi\PembinaSimpananController;
 use App\Http\Controllers\Koperasi\PengawasController;
 use App\Http\Controllers\Koperasi\PinjamanController;
 use App\Http\Controllers\Koperasi\ProfileController;
@@ -27,6 +28,18 @@ Route::prefix('koperasi')
         Route::get('/dashboard', [KoperasiDashboardController::class, 'index'])
             ->middleware('check_access:koperasi_dashboard.read')
             ->name('dashboard');
+
+        // Simpanan Saya: akun internal (Pembina) mengajukan setoran tanpa membuat akun anggota baru.
+        Route::prefix('simpanan-saya')
+            ->name('simpanan-saya.')
+            ->group(function () {
+                Route::get('/', [PembinaSimpananController::class, 'index'])
+                    ->middleware('check_access:koperasi_simpanan_saya.read')
+                    ->name('index');
+                Route::post('/', [ApiSimpananController::class, 'customerStore'])
+                    ->middleware(['check_access:koperasi_simpanan_saya.write', 'no_duplicate'])
+                    ->name('store');
+            });
 
         // Anggota
         Route::prefix('anggota')

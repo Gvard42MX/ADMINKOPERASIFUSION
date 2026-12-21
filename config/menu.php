@@ -170,6 +170,7 @@ return array_map($withFallbackLabel, [
             ],
             [
                 'module_name' => 'koperasi_pelunasan',
+                'roles'       => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value, UserRole::ADMIN_KOPERASI->value],
                 'label'       => 'Pelunasan',
                 'icon'        => 'fas fa-check-circle',
                 'route'       => 'koperasi.pelunasan.index',
@@ -184,6 +185,7 @@ return array_map($withFallbackLabel, [
             ],
             [
                 'module_name' => 'koperasi_laporan',
+                'roles'       => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value, UserRole::ADMIN_KOPERASI->value],
                 'label'       => 'Laporan Koperasi',
                 'icon'        => 'fas fa-file-alt',
                 'route'       => 'koperasi.laporan.index',
@@ -191,6 +193,7 @@ return array_map($withFallbackLabel, [
             ],
             [
                 'module_name' => 'koperasi_pengaturan',
+                'roles'       => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value, UserRole::ADMIN_KOPERASI->value],
                 'label'       => 'Pengaturan Bunga',
                 'icon'        => 'fas fa-percent',
                 'route'       => 'koperasi.pengaturan-bunga.index',
@@ -198,6 +201,7 @@ return array_map($withFallbackLabel, [
             ],
             [
                 'module_name' => 'koperasi_surat_ketentuan',
+                'roles'       => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value, UserRole::ADMIN_KOPERASI->value],
                 'label'       => 'Surat Ketentuan',
                 'icon'        => 'fas fa-file-signature',
                 'route'       => 'koperasi.surat-ketentuan.index',
@@ -205,6 +209,7 @@ return array_map($withFallbackLabel, [
             ],
             [
                 'module_name' => 'koperasi_verifikasi',
+                'roles'       => [UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value, UserRole::ADMIN_KOPERASI->value],
                 'label'       => 'Verifikasi Anggota',
                 'icon'        => 'fas fa-user-check',
                 'route'       => 'koperasi.verifikasi.index',
@@ -216,6 +221,14 @@ return array_map($withFallbackLabel, [
                 'icon'        => 'fas fa-history',
                 'route'       => 'koperasi.activity-logs.index',
                 'active_routes' => ['koperasi.activity-logs.*'],
+            ],
+            [
+                'module_name' => 'koperasi_simpanan_saya',
+                'label'       => 'Simpanan Saya',
+                'icon'        => 'fas fa-piggy-bank',
+                'route'       => 'koperasi.simpanan-saya.index',
+                'active_routes' => ['koperasi.simpanan-saya.*'],
+                'roles'       => [UserRole::PEMBINA->value],
             ],
             [
                 'module_name' => 'asset_management',
@@ -250,7 +263,6 @@ return array_map($withFallbackLabel, [
             UserRole::PENGAWAS_KOPERASI->value,
             UserRole::IT_SUPPORT->value,
             UserRole::SYSTEM_MANAGEMENT->value,
-            UserRole::PEMBINA->value,
         ],
         'children'    => [
             [
@@ -578,6 +590,7 @@ return array_map($withFallbackLabel, [
                 'label_key' => 'app.menu.input_finance_report',
                 'icon'  => 'fas fa-file-invoice',
                 'route' => 'finance.report.index',
+                'roles' => [UserRole::FINANCE->value, UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value],
             ],
             [
                 'label_key' => 'app.menu.balance_sheet',
@@ -601,6 +614,7 @@ return array_map($withFallbackLabel, [
                 'label_key' => 'app.menu.chart_of_accounts',
                 'icon'  => 'fas fa-sitemap',
                 'route' => 'finance.accounts.index',
+                'roles' => [UserRole::FINANCE->value, UserRole::IT_SUPPORT->value, UserRole::SYSTEM_MANAGEMENT->value],
             ],
             [
                 'label_key' => 'app.menu.snapshot_report',
